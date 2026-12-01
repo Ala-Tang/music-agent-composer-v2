@@ -1,0 +1,104 @@
+{
+  "meta": {
+    "name": "scripted-baseline",
+    "backend": "scripted",
+    "cases_file": "evals\\cases.json",
+    "case_count": 24,
+    "reps": 1,
+    "max_revisions": 2,
+    "workers": 4,
+    "started_at": "2026-11-30T22:29:36"
+  },
+  "summary": {
+    "cases": 24,
+    "errors": 0,
+    "first_pass": {
+      "count": 24,
+      "total": 24,
+      "rate": 1.0,
+      "ci95": [
+        0.862,
+        1.0
+      ]
+    },
+    "final_pass": {
+      "count": 24,
+      "total": 24,
+      "rate": 1.0,
+      "ci95": [
+        0.862,
+        1.0
+      ]
+    },
+    "rescue": {
+      "count": 0,
+      "total": 0,
+      "rate": null,
+      "ci95": [
+        0.0,
+        1.0
+      ]
+    },
+    "mean_revisions": 0.0,
+    "status_counts": {
+      "ok": 24
+    },
+    "first_failed_rules": {},
+    "final_failed_rules": {},
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 1.0,
+      "in_key_ratio": 1.0,
+      "max_leap_semitones": 3.75,
+      "note_count": 24.5417,
+      "pitch_range_semitones": 8.3333,
+      "rest_ratio": 0.0
+    },
+    "by_tag": {
+      "free": {
+        "cases": 7,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0
+      },
+      "en": {
+        "cases": 19,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0
+      },
+      "zh": {
+        "cases": 5,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0
+      },
+      "stress": {
+        "cases": 4,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0
+      },
+      "partial": {
+        "cases": 11,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0
+      },
+      "explicit": {
+        "cases": 6,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0
+      }
+    },
+    "usage": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "latency_s": {
+      "mean": 0.85,
+      "median": 0.79,
+      "max": 1.37
+    },
+    "backends": [
+      "scripted"
+    ],
+    "served_models": [],
+    "error_kinds": {}
+  }
+}

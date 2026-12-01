@@ -1,0 +1,109 @@
+{
+  "meta": {
+    "name": "scripted-flaws-baseline",
+    "backend": "scripted-flaws",
+    "cases_file": "evals\\cases.json",
+    "case_count": 24,
+    "reps": 1,
+    "max_revisions": 2,
+    "workers": 1,
+    "started_at": "2026-11-30T22:29:59"
+  },
+  "summary": {
+    "cases": 24,
+    "errors": 0,
+    "first_pass": {
+      "count": 0,
+      "total": 24,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.138
+      ]
+    },
+    "final_pass": {
+      "count": 24,
+      "total": 24,
+      "rate": 1.0,
+      "ci95": [
+        0.862,
+        1.0
+      ]
+    },
+    "rescue": {
+      "count": 24,
+      "total": 24,
+      "rate": 1.0,
+      "ci95": [
+        0.862,
+        1.0
+      ]
+    },
+    "mean_revisions": 1.0,
+    "status_counts": {
+      "ok": 24
+    },
+    "first_failed_rules": {
+      "bar_duration": 24,
+      "no_cadence": 24,
+      "out_of_range": 24,
+      "leap_too_large": 22
+    },
+    "final_failed_rules": {},
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 0.9948,
+      "in_key_ratio": 0.9873,
+      "max_leap_semitones": 6.875,
+      "note_count": 24.5417,
+      "pitch_range_semitones": 13.5833,
+      "rest_ratio": 0.0
+    },
+    "by_tag": {
+      "free": {
+        "cases": 7,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0
+      },
+      "en": {
+        "cases": 19,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0
+      },
+      "zh": {
+        "cases": 5,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0
+      },
+      "stress": {
+        "cases": 4,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0
+      },
+      "partial": {
+        "cases": 11,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0
+      },
+      "explicit": {
+        "cases": 6,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0
+      }
+    },
+    "usage": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "latency_s": {
+      "mean": 0.23,
+      "median": 0.21,
+      "max": 0.53
+    },
+    "backends": [
+      "scripted"
+    ],
+    "served_models": [],
+    "error_kinds": {}
+  }
+}
