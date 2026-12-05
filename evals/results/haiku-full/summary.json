@@ -1,0 +1,110 @@
+{
+  "meta": {
+    "name": "haiku-full",
+    "backend": "claude-claude-haiku-5-5",
+    "cases_file": "evals\\cases.json",
+    "case_count": 24,
+    "reps": 1,
+    "max_revisions": 2,
+    "workers": 4,
+    "started_at": "2026-12-06T04:54:32"
+  },
+  "summary": {
+    "cases": 24,
+    "errors": 0,
+    "first_pass": {
+      "count": 19,
+      "total": 24,
+      "rate": 0.7917,
+      "ci95": [
+        0.5953,
+        0.9076
+      ]
+    },
+    "final_pass": {
+      "count": 23,
+      "total": 24,
+      "rate": 0.9583,
+      "ci95": [
+        0.7976,
+        0.9926
+      ]
+    },
+    "rescue": {
+      "count": 4,
+      "total": 5,
+      "rate": 0.8,
+      "ci95": [
+        0.3755,
+        0.9638
+      ]
+    },
+    "mean_revisions": 0.25,
+    "status_counts": {
+      "ok": 24
+    },
+    "first_failed_rules": {
+      "leap_too_large": 5
+    },
+    "final_failed_rules": {
+      "bar_duration": 1
+    },
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 0.987,
+      "in_key_ratio": 0.9991,
+      "max_leap_semitones": 9.4583,
+      "note_count": 42.875,
+      "pitch_range_semitones": 17.1667,
+      "rest_ratio": 0.0
+    },
+    "by_tag": {
+      "free": {
+        "cases": 7,
+        "first_pass_rate": 0.5714,
+        "final_pass_rate": 0.8571
+      },
+      "en": {
+        "cases": 19,
+        "first_pass_rate": 0.7895,
+        "final_pass_rate": 0.9474
+      },
+      "zh": {
+        "cases": 5,
+        "first_pass_rate": 0.8,
+        "final_pass_rate": 1.0
+      },
+      "stress": {
+        "cases": 4,
+        "first_pass_rate": 0.75,
+        "final_pass_rate": 0.75
+      },
+      "partial": {
+        "cases": 11,
+        "first_pass_rate": 0.8182,
+        "final_pass_rate": 1.0
+      },
+      "explicit": {
+        "cases": 6,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0
+      }
+    },
+    "usage": {
+      "calls": 78,
+      "input_tokens": 133469,
+      "output_tokens": 92611
+    },
+    "latency_s": {
+      "mean": 19.23,
+      "median": 16.16,
+      "max": 61.24
+    },
+    "backends": [
+      "claude:claude-haiku-5-5"
+    ],
+    "served_models": [
+      "claude-haiku-5-5"
+    ],
+    "error_kinds": {}
+  }
+}
