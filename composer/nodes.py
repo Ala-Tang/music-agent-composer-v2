@@ -39,7 +39,7 @@ def normalize_plan(plan: CompositionPlan, request: ComposeRequest) -> Compositio
     tempo = request.tempo_bpm or max(40, min(220, plan.tempo_bpm))
     bars = request.bars or max(2, min(32, plan.bars))
 
-    # 和弦：解析不了的换成主和弦；长度不等于小节数就循环补齐或截断；结尾落主和弦
+    # 和弦：解析不了的换成主和弦；长度不等于小节数就循环补齐或截断（结尾和弦不改，校验时报 final_chord）
     tonic = theory.tonic_chord_symbol(key)
     chords: list[str] = []
     for symbol in plan.chord_progression:

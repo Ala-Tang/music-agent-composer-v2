@@ -4,3 +4,5 @@ __pycache__/
 outputs/
 .pytest_cache/
 .env
+docs/INTERVIEW.md
+probe_*.txt

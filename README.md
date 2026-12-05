@@ -116,15 +116,18 @@ Claude 后端默认开启了服务端回退（`fallbacks="default"`）：模型�
 
 ## 校验规则
 
-`error` 会触发修订，`warning` 只记录。
+一共 19 条：14 条 `error`、5 条 `warning`。`error` 会触发修订，`warning` 只记录。
 
 | 规则 | 级别 | 检查内容 |
 | --- | --- | --- |
+| `plan_invalid` | error | 规划里的调性和拍号能被解析；不能解析就直接返回，不再往下查 |
 | `bar_count` / `chord_count` | error | 小节数、和弦数与规划一致 |
+| `empty_bar` | error | 每一小节至少有一个音或休止 |
 | `bar_duration` | error | 每小节时值之和等于拍号规定的长度 |
 | `invalid_duration` | error | 时值只能是 0.25、0.5、0.75、1、1.5、2、3、4（四分音符为 1） |
 | `pitch_parse` / `chord_parse` | error | 音高和和弦符号能被解析 |
 | `out_of_range` | error | 音高在乐器可演奏音域内（小提琴 G3 到 E7） |
+| `no_notes` | error | 整段旋律至少有一个有音高的音；一个都没有就直接返回 |
 | `leap_too_large` | error | 相邻两音的跳进不超过一个八度 |
 | `too_chromatic` | error | 调内音占比不低于 85%（小调允许升六级、升七级） |
 | `weak_harmony` | error | 至少 60% 的小节以和弦音开头 |
