@@ -1,0 +1,296 @@
+{
+  "meta": {
+    "name": "r3-staged-agent",
+    "backend": "claude-claude-haiku-5-5",
+    "cases_file": "evals\\cases.json",
+    "case_count": 40,
+    "reps": 2,
+    "max_revisions": 2,
+    "reviser": "agent",
+    "options": {
+      "reviser": "agent",
+      "feedback": "rules",
+      "toolset": "basic",
+      "pipeline": "staged",
+      "exemplars": 0,
+      "max_tool_calls": 16
+    },
+    "best_of": 1,
+    "drafts": "same",
+    "judge": "claude-sonnet-5-5",
+    "workers": 4,
+    "started_at": "2026-12-07T03:46:55"
+  },
+  "summary": {
+    "cases": 80,
+    "errors": 0,
+    "first_pass": {
+      "count": 70,
+      "total": 80,
+      "rate": 0.875,
+      "ci95": [
+        0.785,
+        0.9307
+      ]
+    },
+    "final_pass": {
+      "count": 79,
+      "total": 80,
+      "rate": 0.9875,
+      "ci95": [
+        0.9325,
+        0.9978
+      ]
+    },
+    "rescue": {
+      "count": 9,
+      "total": 10,
+      "rate": 0.9,
+      "ci95": [
+        0.5958,
+        0.9821
+      ]
+    },
+    "mean_revisions": 0.138,
+    "tool_calls": 49,
+    "rejected_tool_calls": 4,
+    "status_counts": {
+      "ok": 80
+    },
+    "first_failed_rules": {
+      "leap_too_large": 8,
+      "too_chromatic": 1,
+      "bar_count": 1
+    },
+    "final_failed_rules": {
+      "bar_count": 1
+    },
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 0.9977,
+      "in_key_ratio": 0.9952,
+      "max_leap_semitones": 9.0625,
+      "note_count": 45.6375,
+      "pitch_range_semitones": 16.9375,
+      "rest_ratio": 0.0
+    },
+    "adherence": {
+      "all": {
+        "count": 71,
+        "total": 78,
+        "rate": 0.9103,
+        "ci95": [
+          0.8262,
+          0.9558
+        ]
+      },
+      "by_attribute": {
+        "time_signature": {
+          "count": 32,
+          "total": 32,
+          "rate": 1.0,
+          "ci95": [
+            0.8928,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "mode": {
+          "count": 8,
+          "total": 8,
+          "rate": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "mode_detected": {
+          "count": 7,
+          "total": 8,
+          "rate": 0.875,
+          "ci95": [
+            0.5291,
+            0.9776
+          ],
+          "partial_rate": 0.875
+        },
+        "tempo": {
+          "count": 36,
+          "total": 36,
+          "rate": 1.0,
+          "ci95": [
+            0.9036,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "key": {
+          "count": 44,
+          "total": 44,
+          "rate": 1.0,
+          "ci95": [
+            0.9197,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "key_detected": {
+          "count": 40,
+          "total": 44,
+          "rate": 0.9091,
+          "ci95": [
+            0.7884,
+            0.9641
+          ],
+          "partial_rate": 1.0
+        },
+        "bars": {
+          "count": 44,
+          "total": 44,
+          "rate": 1.0,
+          "ci95": [
+            0.9197,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "range": {
+          "count": 4,
+          "total": 6,
+          "rate": 0.6667,
+          "ci95": [
+            0.3,
+            0.9032
+          ],
+          "partial_rate": 0.6667
+        },
+        "pitch_classes": {
+          "count": 4,
+          "total": 4,
+          "rate": 1.0,
+          "ci95": [
+            0.5101,
+            1.0
+          ],
+          "partial_rate": 1.0
+        }
+      }
+    },
+    "judge": {
+      "structure": 3.85,
+      "harmony": 4.075,
+      "rhythm": 3.212,
+      "idiom": 3.875,
+      "form": 3.763,
+      "prompt_match": 3.85,
+      "mean": 3.771,
+      "pieces": 80
+    },
+    "trajectory": {
+      "k": 2,
+      "pass_at_k": {
+        "count": 40,
+        "total": 40,
+        "rate": 1.0,
+        "ci95": [
+          0.9124,
+          1.0
+        ]
+      },
+      "pass_all_k": {
+        "count": 32,
+        "total": 40,
+        "rate": 0.8,
+        "ci95": [
+          0.6524,
+          0.895
+        ]
+      },
+      "single_run": {
+        "count": 72,
+        "total": 80,
+        "rate": 0.9,
+        "ci95": [
+          0.8149,
+          0.9485
+        ]
+      },
+      "tool_calls": 49,
+      "tool_error_rate": 0.0816,
+      "finish_rejected": 0
+    },
+    "structure": {
+      "phrase_score": 0.8463,
+      "form_score": null,
+      "critiques_with_fixes": 0
+    },
+    "judge_usage": {
+      "calls": 80,
+      "input_tokens": 61479,
+      "output_tokens": 31268,
+      "cache_creation_input_tokens": 1508,
+      "cache_read_input_tokens": 58812
+    },
+    "by_tag": {
+      "free": {
+        "cases": 14,
+        "first_pass_rate": 0.8571,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.9167
+      },
+      "en": {
+        "cases": 62,
+        "first_pass_rate": 0.9194,
+        "final_pass_rate": 0.9839,
+        "adherence_rate": 0.9167
+      },
+      "zh": {
+        "cases": 18,
+        "first_pass_rate": 0.7222,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.8889
+      },
+      "stress": {
+        "cases": 8,
+        "first_pass_rate": 0.875,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "partial": {
+        "cases": 22,
+        "first_pass_rate": 0.9091,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.9545
+      },
+      "explicit": {
+        "cases": 12,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.9167
+      },
+      "hard": {
+        "cases": 32,
+        "first_pass_rate": 0.8125,
+        "final_pass_rate": 0.9688,
+        "adherence_rate": 0.875
+      }
+    },
+    "usage": {
+      "calls": 275,
+      "input_tokens": 169484,
+      "output_tokens": 268871
+    },
+    "latency_s": {
+      "mean": 22.18,
+      "median": 21.82,
+      "max": 41.69
+    },
+    "backends": [
+      "claude:claude-haiku-5-5"
+    ],
+    "served_models": [
+      "claude-haiku-5-5"
+    ],
+    "error_kinds": {}
+  }
+}

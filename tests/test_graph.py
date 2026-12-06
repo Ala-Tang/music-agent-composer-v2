@@ -23,6 +23,12 @@ class NeverFixBackend(ScriptedBackend):
     def _revise(self, context):
         return Revision(melody=context["melody"], change_notes="did nothing")
 
+    def next_turn(self, **kwargs):
+        # 修订 Agent 一个工具都不调就停下，旋律原样保留。
+        from composer.agent import AgentTurn
+
+        return AgentTurn(tool_calls=[], content=[{"type": "text", "text": "done"}], stop_reason="end_turn")
+
 
 def test_graph_has_the_six_nodes(tmp_path):
     graph = build_graph(ScriptedBackend(), tmp_path)

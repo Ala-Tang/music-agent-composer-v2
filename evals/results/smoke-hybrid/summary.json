@@ -1,0 +1,132 @@
+{
+  "meta": {
+    "name": "smoke-hybrid",
+    "backend": "flawed-drafts+claude-claude-haiku-5-5",
+    "cases_file": "evals\\cases.json",
+    "case_count": 1,
+    "reps": 1,
+    "max_revisions": 2,
+    "reviser": "agent",
+    "options": {
+      "reviser": "agent",
+      "feedback": "advice",
+      "toolset": "analysis",
+      "pipeline": "staged",
+      "exemplars": 0,
+      "max_tool_calls": 16
+    },
+    "best_of": 1,
+    "drafts": "scripted-flaws",
+    "judge": null,
+    "workers": 1,
+    "started_at": "2026-12-06T23:30:06"
+  },
+  "summary": {
+    "cases": 1,
+    "errors": 0,
+    "first_pass": {
+      "count": 0,
+      "total": 1,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.7935
+      ]
+    },
+    "final_pass": {
+      "count": 1,
+      "total": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    "rescue": {
+      "count": 1,
+      "total": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    "mean_revisions": 1.0,
+    "tool_calls": 6,
+    "rejected_tool_calls": 0,
+    "status_counts": {
+      "ok": 1
+    },
+    "first_failed_rules": {
+      "bar_duration": 1,
+      "leap_too_large": 1,
+      "no_cadence": 1,
+      "out_of_range": 1
+    },
+    "final_failed_rules": {},
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 1.0,
+      "in_key_ratio": 1.0,
+      "max_leap_semitones": 4.0,
+      "note_count": 20.0,
+      "pitch_range_semitones": 12.0,
+      "rest_ratio": 0.0
+    },
+    "adherence": {
+      "all": {
+        "count": 1,
+        "total": 1,
+        "rate": 1.0,
+        "ci95": [
+          0.2065,
+          1.0
+        ]
+      },
+      "by_attribute": {
+        "time_signature": {
+          "count": 1,
+          "total": 1,
+          "rate": 1.0,
+          "ci95": [
+            0.2065,
+            1.0
+          ],
+          "partial_rate": 1.0
+        }
+      }
+    },
+    "judge": null,
+    "judge_usage": {},
+    "by_tag": {
+      "free": {
+        "cases": 1,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "en": {
+        "cases": 1,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      }
+    },
+    "usage": {
+      "calls": 3,
+      "input_tokens": 9034,
+      "output_tokens": 1319
+    },
+    "latency_s": {
+      "mean": 12.61,
+      "median": 12.61,
+      "max": 12.61
+    },
+    "backends": [
+      "scripted+claude:claude-haiku-5-5"
+    ],
+    "served_models": [
+      "claude-haiku-5-5"
+    ],
+    "error_kinds": {}
+  }
+}

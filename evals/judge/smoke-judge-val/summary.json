@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "name": "smoke-judge-val",
+    "judge": "claude:claude-sonnet-5-5",
+    "tunes": 1,
+    "usage": {
+      "calls": 8,
+      "input_tokens": 13238,
+      "output_tokens": 853
+    }
+  },
+  "summary": {
+    "accuracy": {
+      "count": 8,
+      "total": 8,
+      "rate": 1.0,
+      "ci95": [
+        0.6756,
+        1.0
+      ]
+    },
+    "by_degradation": {
+      "shuffle_bars": {
+        "count": 2,
+        "total": 2,
+        "rate": 1.0,
+        "ci95": [
+          0.3424,
+          1.0
+        ]
+      },
+      "out_of_key": {
+        "count": 2,
+        "total": 2,
+        "rate": 1.0,
+        "ci95": [
+          0.3424,
+          1.0
+        ]
+      },
+      "no_cadence": {
+        "count": 2,
+        "total": 2,
+        "rate": 1.0,
+        "ci95": [
+          0.3424,
+          1.0
+        ]
+      },
+      "flat_contour": {
+        "count": 2,
+        "total": 2,
+        "rate": 1.0,
+        "ci95": [
+          0.3424,
+          1.0
+        ]
+      }
+    },
+    "position_consistency": {
+      "count": 4,
+      "total": 4,
+      "rate": 1.0,
+      "ci95": [
+        0.5101,
+        1.0
+      ]
+    },
+    "picked_a_share": 0.5
+  }
+}

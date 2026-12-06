@@ -1,0 +1,67 @@
+{
+  "meta": {
+    "name": "offline-check",
+    "judge": "scripted",
+    "tunes": 10,
+    "usage": {}
+  },
+  "summary": {
+    "accuracy": {
+      "count": 69,
+      "total": 78,
+      "rate": 0.8846,
+      "ci95": [
+        0.795,
+        0.9381
+      ]
+    },
+    "by_degradation": {
+      "shuffle_bars": {
+        "count": 19,
+        "total": 20,
+        "rate": 0.95,
+        "ci95": [
+          0.7639,
+          0.9911
+        ]
+      },
+      "out_of_key": {
+        "count": 20,
+        "total": 20,
+        "rate": 1.0,
+        "ci95": [
+          0.8389,
+          1.0
+        ]
+      },
+      "no_cadence": {
+        "count": 13,
+        "total": 18,
+        "rate": 0.7222,
+        "ci95": [
+          0.4913,
+          0.875
+        ]
+      },
+      "flat_contour": {
+        "count": 17,
+        "total": 20,
+        "rate": 0.85,
+        "ci95": [
+          0.6396,
+          0.9476
+        ]
+      }
+    },
+    "position_consistency": {
+      "count": 32,
+      "total": 39,
+      "rate": 0.8205,
+      "ci95": [
+        0.6733,
+        0.9102
+      ]
+    },
+    "picked_a_share": 0.5897
+  }
+}

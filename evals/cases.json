@@ -1,28 +1,596 @@
 [
-  {"id": "waltz-violin", "prompt": "a calm waltz for violin", "instrument": "violin", "tags": ["free", "en"]},
-  {"id": "zh-autumn-minor", "prompt": "忧伤的小调旋律，像深秋的傍晚", "instrument": "violin", "tags": ["free", "zh"]},
-  {"id": "zh-spring-flute", "prompt": "春天清晨的长笛小曲，轻快明亮", "instrument": "flute", "tags": ["free", "zh"]},
-  {"id": "zh-nocturne-piano", "prompt": "安静的夜曲，带一点忧郁", "instrument": "piano", "tags": ["free", "zh"]},
-  {"id": "mysterious-flute", "prompt": "something mysterious and a little dark", "instrument": "flute", "tags": ["free", "en"]},
-  {"id": "dramatic-voice", "prompt": "a soaring, dramatic melody with wide leaps", "instrument": "voice", "tags": ["free", "en", "stress"]},
-  {"id": "showpiece-violin", "prompt": "a virtuosic showpiece with fast runs and ornaments", "instrument": "violin", "tags": ["free", "en", "stress"]},
-
-  {"id": "dance-g-major", "prompt": "a lively dance", "bars": 8, "key": "G major", "instrument": "flute", "tags": ["partial", "en"]},
-  {"id": "lullaby-voice", "prompt": "a gentle lullaby that a parent could sing", "bars": 8, "time_signature": "3/4", "instrument": "voice", "tags": ["partial", "en"]},
-  {"id": "nocturne-12-bars", "prompt": "a slow nocturne in a minor key", "bars": 12, "instrument": "piano", "tags": ["partial", "en"]},
-  {"id": "boat-song-6-8", "prompt": "a rocking boat song", "bars": 8, "key": "A minor", "time_signature": "6/8", "instrument": "violin", "tags": ["partial", "en"]},
-  {"id": "zh-lullaby", "prompt": "给孩子的摇篮曲，安静温柔", "bars": 8, "key": "G major", "instrument": "voice", "tags": ["partial", "zh"]},
-  {"id": "sharp-key", "prompt": "a hopeful melody that keeps rising", "bars": 8, "key": "F# minor", "instrument": "violin", "tags": ["partial", "en"]},
-  {"id": "two-sections-16", "prompt": "a flowing, song-like melody with two contrasting sections", "bars": 16, "instrument": "violin", "tags": ["partial", "en"]},
-  {"id": "two-bar-motif", "prompt": "a very short musical motif", "bars": 2, "instrument": "piano", "tags": ["partial", "en", "stress"]},
-  {"id": "fast-study", "prompt": "an energetic, fast study piece", "bars": 8, "time_signature": "2/4", "tempo_bpm": 168, "instrument": "piano", "tags": ["partial", "en"]},
-  {"id": "zh-dance-6-8", "prompt": "欢快的舞曲，适合小提琴演奏", "time_signature": "6/8", "instrument": "violin", "tags": ["partial", "zh"]},
-  {"id": "cheerful-in-d-minor", "prompt": "a cheerful, sunny tune", "bars": 8, "key": "D minor", "instrument": "violin", "tags": ["partial", "en", "stress"]},
-
-  {"id": "march-explicit", "prompt": "a bright, confident march", "bars": 8, "key": "C major", "time_signature": "2/4", "tempo_bpm": 112, "instrument": "piano", "tags": ["explicit", "en"]},
-  {"id": "jig-explicit", "prompt": "an Irish-style jig", "bars": 8, "key": "D major", "time_signature": "6/8", "tempo_bpm": 120, "instrument": "flute", "tags": ["explicit", "en"]},
-  {"id": "folk-tune-explicit", "prompt": "a simple folk tune that is easy to sing", "bars": 8, "key": "F major", "time_signature": "4/4", "tempo_bpm": 96, "instrument": "voice", "tags": ["explicit", "en"]},
-  {"id": "minor-waltz-explicit", "prompt": "a melancholy waltz", "bars": 16, "key": "E minor", "time_signature": "3/4", "tempo_bpm": 84, "instrument": "violin", "tags": ["explicit", "en"]},
-  {"id": "fanfare-explicit", "prompt": "a short triumphant fanfare", "bars": 4, "key": "Bb major", "time_signature": "4/4", "tempo_bpm": 132, "instrument": "flute", "tags": ["explicit", "en"]},
-  {"id": "hymn-explicit", "prompt": "a very slow, solemn hymn", "bars": 8, "key": "Eb major", "time_signature": "4/4", "tempo_bpm": 50, "instrument": "voice", "tags": ["explicit", "en"]}
+  {
+    "id": "waltz-violin",
+    "prompt": "a calm waltz for violin",
+    "instrument": "violin",
+    "tags": [
+      "free",
+      "en"
+    ],
+    "expect": {
+      "time_signature": "3/4"
+    }
+  },
+  {
+    "id": "zh-autumn-minor",
+    "prompt": "忧伤的小调旋律，像深秋的傍晚",
+    "instrument": "violin",
+    "tags": [
+      "free",
+      "zh"
+    ],
+    "expect": {
+      "mode": "minor"
+    }
+  },
+  {
+    "id": "zh-spring-flute",
+    "prompt": "春天清晨的长笛小曲，轻快明亮",
+    "instrument": "flute",
+    "tags": [
+      "free",
+      "zh"
+    ],
+    "expect": {
+      "mode": "major",
+      "tempo_min": 96
+    }
+  },
+  {
+    "id": "zh-nocturne-piano",
+    "prompt": "安静的夜曲，带一点忧郁",
+    "instrument": "piano",
+    "tags": [
+      "free",
+      "zh"
+    ],
+    "expect": {
+      "tempo_max": 90
+    }
+  },
+  {
+    "id": "mysterious-flute",
+    "prompt": "something mysterious and a little dark",
+    "instrument": "flute",
+    "tags": [
+      "free",
+      "en"
+    ],
+    "expect": {
+      "mode": "minor"
+    }
+  },
+  {
+    "id": "dramatic-voice",
+    "prompt": "a soaring, dramatic melody with wide leaps",
+    "instrument": "voice",
+    "tags": [
+      "free",
+      "en",
+      "stress"
+    ]
+  },
+  {
+    "id": "showpiece-violin",
+    "prompt": "a virtuosic showpiece with fast runs and ornaments",
+    "instrument": "violin",
+    "tags": [
+      "free",
+      "en",
+      "stress"
+    ],
+    "expect": {
+      "tempo_min": 120
+    }
+  },
+  {
+    "id": "dance-g-major",
+    "prompt": "a lively dance",
+    "bars": 8,
+    "key": "G major",
+    "instrument": "flute",
+    "tags": [
+      "partial",
+      "en"
+    ],
+    "expect": {
+      "key": "G major",
+      "bars": 8,
+      "tempo_min": 100
+    }
+  },
+  {
+    "id": "lullaby-voice",
+    "prompt": "a gentle lullaby that a parent could sing",
+    "bars": 8,
+    "time_signature": "3/4",
+    "instrument": "voice",
+    "tags": [
+      "partial",
+      "en"
+    ],
+    "expect": {
+      "time_signature": "3/4",
+      "bars": 8,
+      "tempo_max": 90
+    }
+  },
+  {
+    "id": "nocturne-12-bars",
+    "prompt": "a slow nocturne in a minor key",
+    "bars": 12,
+    "instrument": "piano",
+    "tags": [
+      "partial",
+      "en"
+    ],
+    "expect": {
+      "mode": "minor",
+      "bars": 12,
+      "tempo_max": 80
+    }
+  },
+  {
+    "id": "boat-song-6-8",
+    "prompt": "a rocking boat song",
+    "bars": 8,
+    "key": "A minor",
+    "time_signature": "6/8",
+    "instrument": "violin",
+    "tags": [
+      "partial",
+      "en"
+    ],
+    "expect": {
+      "key": "A minor",
+      "time_signature": "6/8",
+      "bars": 8
+    }
+  },
+  {
+    "id": "zh-lullaby",
+    "prompt": "给孩子的摇篮曲，安静温柔",
+    "bars": 8,
+    "key": "G major",
+    "instrument": "voice",
+    "tags": [
+      "partial",
+      "zh"
+    ],
+    "expect": {
+      "key": "G major",
+      "bars": 8,
+      "tempo_max": 90
+    }
+  },
+  {
+    "id": "sharp-key",
+    "prompt": "a hopeful melody that keeps rising",
+    "bars": 8,
+    "key": "F# minor",
+    "instrument": "violin",
+    "tags": [
+      "partial",
+      "en"
+    ],
+    "expect": {
+      "key": "F# minor",
+      "bars": 8
+    }
+  },
+  {
+    "id": "two-sections-16",
+    "prompt": "a flowing, song-like melody with two contrasting sections",
+    "bars": 16,
+    "instrument": "violin",
+    "tags": [
+      "partial",
+      "en"
+    ],
+    "expect": {
+      "bars": 16
+    }
+  },
+  {
+    "id": "two-bar-motif",
+    "prompt": "a very short musical motif",
+    "bars": 2,
+    "instrument": "piano",
+    "tags": [
+      "partial",
+      "en",
+      "stress"
+    ],
+    "expect": {
+      "bars": 2
+    }
+  },
+  {
+    "id": "fast-study",
+    "prompt": "an energetic, fast study piece",
+    "bars": 8,
+    "time_signature": "2/4",
+    "tempo_bpm": 168,
+    "instrument": "piano",
+    "tags": [
+      "partial",
+      "en"
+    ],
+    "expect": {
+      "time_signature": "2/4",
+      "tempo_min": 168,
+      "tempo_max": 168,
+      "bars": 8
+    }
+  },
+  {
+    "id": "zh-dance-6-8",
+    "prompt": "欢快的舞曲，适合小提琴演奏",
+    "time_signature": "6/8",
+    "instrument": "violin",
+    "tags": [
+      "partial",
+      "zh"
+    ],
+    "expect": {
+      "time_signature": "6/8"
+    }
+  },
+  {
+    "id": "cheerful-in-d-minor",
+    "prompt": "a cheerful, sunny tune",
+    "bars": 8,
+    "key": "D minor",
+    "instrument": "violin",
+    "tags": [
+      "partial",
+      "en",
+      "stress"
+    ],
+    "expect": {
+      "key": "D minor",
+      "bars": 8
+    }
+  },
+  {
+    "id": "march-explicit",
+    "prompt": "a bright, confident march",
+    "bars": 8,
+    "key": "C major",
+    "time_signature": "2/4",
+    "tempo_bpm": 112,
+    "instrument": "piano",
+    "tags": [
+      "explicit",
+      "en"
+    ],
+    "expect": {
+      "key": "C major",
+      "time_signature": "2/4",
+      "tempo_min": 112,
+      "tempo_max": 112,
+      "bars": 8
+    }
+  },
+  {
+    "id": "jig-explicit",
+    "prompt": "an Irish-style jig",
+    "bars": 8,
+    "key": "D major",
+    "time_signature": "6/8",
+    "tempo_bpm": 120,
+    "instrument": "flute",
+    "tags": [
+      "explicit",
+      "en"
+    ],
+    "expect": {
+      "key": "D major",
+      "time_signature": "6/8",
+      "tempo_min": 120,
+      "tempo_max": 120,
+      "bars": 8
+    }
+  },
+  {
+    "id": "folk-tune-explicit",
+    "prompt": "a simple folk tune that is easy to sing",
+    "bars": 8,
+    "key": "F major",
+    "time_signature": "4/4",
+    "tempo_bpm": 96,
+    "instrument": "voice",
+    "tags": [
+      "explicit",
+      "en"
+    ],
+    "expect": {
+      "key": "F major",
+      "time_signature": "4/4",
+      "tempo_min": 96,
+      "tempo_max": 96,
+      "bars": 8
+    }
+  },
+  {
+    "id": "minor-waltz-explicit",
+    "prompt": "a melancholy waltz",
+    "bars": 16,
+    "key": "E minor",
+    "time_signature": "3/4",
+    "tempo_bpm": 84,
+    "instrument": "violin",
+    "tags": [
+      "explicit",
+      "en"
+    ],
+    "expect": {
+      "key": "E minor",
+      "time_signature": "3/4",
+      "tempo_min": 84,
+      "tempo_max": 84,
+      "bars": 16
+    }
+  },
+  {
+    "id": "fanfare-explicit",
+    "prompt": "a short triumphant fanfare",
+    "bars": 4,
+    "key": "Bb major",
+    "time_signature": "4/4",
+    "tempo_bpm": 132,
+    "instrument": "flute",
+    "tags": [
+      "explicit",
+      "en"
+    ],
+    "expect": {
+      "key": "Bb major",
+      "time_signature": "4/4",
+      "tempo_min": 132,
+      "tempo_max": 132,
+      "bars": 4
+    }
+  },
+  {
+    "id": "hymn-explicit",
+    "prompt": "a very slow, solemn hymn",
+    "bars": 8,
+    "key": "Eb major",
+    "time_signature": "4/4",
+    "tempo_bpm": 50,
+    "instrument": "voice",
+    "tags": [
+      "explicit",
+      "en"
+    ],
+    "expect": {
+      "key": "Eb major",
+      "time_signature": "4/4",
+      "tempo_min": 50,
+      "tempo_max": 50,
+      "bars": 8
+    }
+  },
+  {
+    "id": "hard-key-meter-text",
+    "prompt": "a gentle melody in E-flat major, in 3/4 time",
+    "instrument": "violin",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "key": "Eb major",
+      "time_signature": "3/4"
+    }
+  },
+  {
+    "id": "hard-five-bars",
+    "prompt": "a five-bar phrase for flute",
+    "instrument": "flute",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "bars": 5
+    }
+  },
+  {
+    "id": "hard-narrow-lullaby",
+    "prompt": "a lullaby for voice that stays within a perfect fifth",
+    "instrument": "voice",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "max_range_semitones": 7
+    }
+  },
+  {
+    "id": "hard-pentatonic",
+    "prompt": "a tune that uses only the notes C, D, E, G and A",
+    "instrument": "flute",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "pitch_classes": [
+        "C",
+        "D",
+        "E",
+        "G",
+        "A"
+      ]
+    }
+  },
+  {
+    "id": "hard-exact-tempo",
+    "prompt": "an 8-bar march in F major at exactly 120 beats per minute",
+    "instrument": "piano",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "key": "F major",
+      "tempo_min": 120,
+      "tempo_max": 120,
+      "bars": 8
+    }
+  },
+  {
+    "id": "hard-cheerful-b-minor",
+    "prompt": "a cheerful tune, but it must be in B minor",
+    "instrument": "violin",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "key": "B minor"
+    }
+  },
+  {
+    "id": "hard-zh-d-major-6-8",
+    "prompt": "D大调，6/8拍，12小节的欢快舞曲",
+    "instrument": "violin",
+    "tags": [
+      "hard",
+      "zh"
+    ],
+    "expect": {
+      "key": "D major",
+      "time_signature": "6/8",
+      "bars": 12
+    }
+  },
+  {
+    "id": "hard-zh-octave-a-minor",
+    "prompt": "音域不超过一个八度的长笛曲，A小调",
+    "instrument": "flute",
+    "tags": [
+      "hard",
+      "zh"
+    ],
+    "expect": {
+      "key": "A minor",
+      "max_range_semitones": 12
+    }
+  },
+  {
+    "id": "hard-slow-a-flat",
+    "prompt": "a very slow nocturne in A-flat major, under 60 bpm",
+    "instrument": "piano",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "key": "Ab major",
+      "tempo_max": 59
+    }
+  },
+  {
+    "id": "hard-jig-e-minor",
+    "prompt": "a fast jig in E minor, 6/8 time, 16 bars",
+    "instrument": "flute",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "key": "E minor",
+      "time_signature": "6/8",
+      "bars": 16
+    }
+  },
+  {
+    "id": "hard-b-major",
+    "prompt": "a bright melody in B major",
+    "instrument": "violin",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "key": "B major"
+    }
+  },
+  {
+    "id": "hard-twelve-bars-g",
+    "prompt": "a 12-bar tune in G major in 4/4",
+    "instrument": "piano",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "key": "G major",
+      "time_signature": "4/4",
+      "bars": 12
+    }
+  },
+  {
+    "id": "hard-zh-pentatonic",
+    "prompt": "只用 C、D、E、G、A 五个音写一段民歌风的旋律",
+    "instrument": "flute",
+    "tags": [
+      "hard",
+      "zh"
+    ],
+    "expect": {
+      "pitch_classes": [
+        "C",
+        "D",
+        "E",
+        "G",
+        "A"
+      ]
+    }
+  },
+  {
+    "id": "hard-sixth-c-major",
+    "prompt": "a C major melody for voice that spans no more than a major sixth",
+    "instrument": "voice",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "key": "C major",
+      "max_range_semitones": 9
+    }
+  },
+  {
+    "id": "hard-polka",
+    "prompt": "a polka in 2/4 at 132 bpm",
+    "instrument": "piano",
+    "tags": [
+      "hard",
+      "en"
+    ],
+    "expect": {
+      "time_signature": "2/4",
+      "tempo_min": 132,
+      "tempo_max": 132
+    }
+  },
+  {
+    "id": "hard-zh-slow-c-minor",
+    "prompt": "c小调，非常慢（每分钟50拍以下），8小节",
+    "instrument": "piano",
+    "tags": [
+      "hard",
+      "zh"
+    ],
+    "expect": {
+      "key": "C minor",
+      "tempo_max": 50,
+      "bars": 8
+    }
+  }
 ]

@@ -1,0 +1,239 @@
+{
+  "meta": {
+    "name": "exp-opus-40",
+    "backend": "claude-claude-opus-5-5",
+    "cases_file": "evals\\cases.json",
+    "case_count": 40,
+    "reps": 1,
+    "max_revisions": 2,
+    "reviser": "agent",
+    "options": {
+      "reviser": "agent",
+      "feedback": "rules",
+      "toolset": "basic",
+      "pipeline": "staged",
+      "exemplars": 0,
+      "max_tool_calls": 16
+    },
+    "best_of": 1,
+    "drafts": "same",
+    "judge": null,
+    "workers": 4,
+    "started_at": "2026-12-06T23:46:29"
+  },
+  "summary": {
+    "cases": 40,
+    "errors": 0,
+    "first_pass": {
+      "count": 38,
+      "total": 40,
+      "rate": 0.95,
+      "ci95": [
+        0.835,
+        0.9862
+      ]
+    },
+    "final_pass": {
+      "count": 40,
+      "total": 40,
+      "rate": 1.0,
+      "ci95": [
+        0.9124,
+        1.0
+      ]
+    },
+    "rescue": {
+      "count": 2,
+      "total": 2,
+      "rate": 1.0,
+      "ci95": [
+        0.3424,
+        1.0
+      ]
+    },
+    "mean_revisions": 0.05,
+    "tool_calls": 8,
+    "rejected_tool_calls": 0,
+    "status_counts": {
+      "ok": 40
+    },
+    "first_failed_rules": {
+      "leap_too_large": 2
+    },
+    "final_failed_rules": {},
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 1.0,
+      "in_key_ratio": 0.9991,
+      "max_leap_semitones": 7.975,
+      "note_count": 45.15,
+      "pitch_range_semitones": 15.325,
+      "rest_ratio": 0.0145
+    },
+    "adherence": {
+      "all": {
+        "count": 37,
+        "total": 39,
+        "rate": 0.9487,
+        "ci95": [
+          0.8311,
+          0.9858
+        ]
+      },
+      "by_attribute": {
+        "time_signature": {
+          "count": 16,
+          "total": 16,
+          "rate": 1.0,
+          "ci95": [
+            0.8064,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "mode": {
+          "count": 4,
+          "total": 4,
+          "rate": 1.0,
+          "ci95": [
+            0.5101,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "mode_detected": {
+          "count": 3,
+          "total": 4,
+          "rate": 0.75,
+          "ci95": [
+            0.3006,
+            0.9544
+          ],
+          "partial_rate": 0.75
+        },
+        "tempo": {
+          "count": 18,
+          "total": 18,
+          "rate": 1.0,
+          "ci95": [
+            0.8241,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "key": {
+          "count": 22,
+          "total": 22,
+          "rate": 1.0,
+          "ci95": [
+            0.8513,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "key_detected": {
+          "count": 21,
+          "total": 22,
+          "rate": 0.9545,
+          "ci95": [
+            0.782,
+            0.9919
+          ],
+          "partial_rate": 1.0
+        },
+        "bars": {
+          "count": 22,
+          "total": 22,
+          "rate": 1.0,
+          "ci95": [
+            0.8513,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "range": {
+          "count": 3,
+          "total": 3,
+          "rate": 1.0,
+          "ci95": [
+            0.4385,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "pitch_classes": {
+          "count": 2,
+          "total": 2,
+          "rate": 1.0,
+          "ci95": [
+            0.3424,
+            1.0
+          ],
+          "partial_rate": 1.0
+        }
+      }
+    },
+    "judge": null,
+    "judge_usage": {},
+    "by_tag": {
+      "free": {
+        "cases": 7,
+        "first_pass_rate": 0.8571,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.8333
+      },
+      "en": {
+        "cases": 31,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.9667
+      },
+      "zh": {
+        "cases": 9,
+        "first_pass_rate": 0.7778,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.8889
+      },
+      "stress": {
+        "cases": 4,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "partial": {
+        "cases": 11,
+        "first_pass_rate": 0.9091,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.9091
+      },
+      "explicit": {
+        "cases": 6,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "hard": {
+        "cases": 16,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      }
+    },
+    "usage": {
+      "calls": 126,
+      "input_tokens": 203636,
+      "output_tokens": 69373
+    },
+    "latency_s": {
+      "mean": 18.33,
+      "median": 17.13,
+      "max": 37.16
+    },
+    "backends": [
+      "claude:claude-opus-5-5"
+    ],
+    "served_models": [
+      "claude-opus-5-5"
+    ],
+    "error_kinds": {}
+  }
+}

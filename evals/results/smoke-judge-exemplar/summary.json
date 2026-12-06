@@ -1,0 +1,140 @@
+{
+  "meta": {
+    "name": "smoke-judge-exemplar",
+    "backend": "claude-claude-haiku-5-5",
+    "cases_file": "evals\\cases.json",
+    "case_count": 1,
+    "reps": 1,
+    "max_revisions": 2,
+    "reviser": "agent",
+    "options": {
+      "reviser": "agent",
+      "feedback": "rules",
+      "toolset": "basic",
+      "pipeline": "staged",
+      "exemplars": 1,
+      "max_tool_calls": 16
+    },
+    "best_of": 1,
+    "drafts": "same",
+    "judge": "claude-sonnet-5-5",
+    "workers": 1,
+    "started_at": "2026-12-06T23:29:03"
+  },
+  "summary": {
+    "cases": 1,
+    "errors": 0,
+    "first_pass": {
+      "count": 1,
+      "total": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    "final_pass": {
+      "count": 1,
+      "total": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    "rescue": {
+      "count": 0,
+      "total": 0,
+      "rate": null,
+      "ci95": [
+        0.0,
+        1.0
+      ]
+    },
+    "mean_revisions": 0.0,
+    "tool_calls": 0,
+    "rejected_tool_calls": 0,
+    "status_counts": {
+      "ok": 1
+    },
+    "first_failed_rules": {},
+    "final_failed_rules": {},
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 1.0,
+      "in_key_ratio": 1.0,
+      "max_leap_semitones": 9.0,
+      "note_count": 58.0,
+      "pitch_range_semitones": 17.0,
+      "rest_ratio": 0.0
+    },
+    "adherence": {
+      "all": {
+        "count": 1,
+        "total": 1,
+        "rate": 1.0,
+        "ci95": [
+          0.2065,
+          1.0
+        ]
+      },
+      "by_attribute": {
+        "pitch_classes": {
+          "count": 1,
+          "total": 1,
+          "rate": 1.0,
+          "ci95": [
+            0.2065,
+            1.0
+          ],
+          "partial_rate": 1.0
+        }
+      }
+    },
+    "judge": {
+      "structure": 4.0,
+      "harmony": 4.0,
+      "rhythm": 3.0,
+      "idiom": 4.0,
+      "form": 4.0,
+      "prompt_match": 5.0,
+      "mean": 4.0,
+      "pieces": 1
+    },
+    "judge_usage": {
+      "calls": 1,
+      "input_tokens": 1670,
+      "output_tokens": 382
+    },
+    "by_tag": {
+      "hard": {
+        "cases": 1,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "en": {
+        "cases": 1,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      }
+    },
+    "usage": {
+      "calls": 3,
+      "input_tokens": 5340,
+      "output_tokens": 4018
+    },
+    "latency_s": {
+      "mean": 27.42,
+      "median": 27.42,
+      "max": 27.42
+    },
+    "backends": [
+      "claude:claude-haiku-5-5"
+    ],
+    "served_models": [
+      "claude-haiku-5-5"
+    ],
+    "error_kinds": {}
+  }
+}

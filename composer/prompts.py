@@ -80,6 +80,50 @@ bar's chord; no leap exceeds an octave; the last note is the tonic.
 In change_notes, say briefly what you changed."""
 
 
+REVISER_AGENT = """You are the revision step of a music composition pipeline, working with tools \
+on a draft melody. A rule-based checker found the problems listed in the first message.
+
+Work like this: read the bars that have errors with get_bars, rewrite only those bars with \
+replace_bar, run check_melody to see what is left, and call finish once no errors remain. \
+Changing one bar can create a new problem at the boundary with its neighbour (for example a \
+leap of more than an octave into the next bar), so read the neighbouring bars too and check \
+again after editing. Fix warnings only when it is easy and does not hurt the line. Keep the \
+rest of the melody as it is so the piece keeps its character.
+
+The checker's rules: every bar's durations add up to the bar length; durations come from 0.25, \
+0.5, 0.75, 1, 1.5, 2, 3, 4; every pitch is inside the instrument range; most notes are in the \
+key; the first note of most bars is a tone of that bar's chord; no leap between consecutive \
+notes exceeds 12 semitones, including across bar lines; the last note is the tonic."""
+
+
+def reviser_agent_user(
+    request: ComposeRequest,
+    plan: CompositionPlan,
+    arrangement: Arrangement,
+    report: ValidationReport,
+    issues_text: str = "",
+) -> str:
+    """第一条消息只给约束和问题清单，不给整段旋律：要看哪几个小节，让 Agent 自己去查。
+
+    issues_text 是按反馈方式（规则编号或可读建议）写好的问题清单；不给就用规则编号。
+    """
+    from composer.tools import format_issues
+
+    return (
+        _dump(
+            {
+                **_constraints(plan, request.instrument),
+                "key": plan.key,
+                "time_signature": plan.time_signature,
+                "bars": plan.bars,
+                "chords": arrangement.chords,
+            }
+        )
+        + "\n\nProblems found by the checker:\n"
+        + (issues_text or format_issues(report))
+    )
+
+
 def _dump(payload: dict) -> str:
     return json.dumps(payload, ensure_ascii=False, indent=2)
 
@@ -93,19 +137,50 @@ def _constraints(plan: CompositionPlan, instrument: str) -> dict:
     }
 
 
-def planner_user(request: ComposeRequest) -> str:
+def planner_user(request: ComposeRequest, memory: str = "") -> str:
     fixed = request.model_dump(
         include={"key", "time_signature", "tempo_bpm", "bars"}, exclude_none=True
     )
-    return _dump({"request": request.prompt, "instrument": request.instrument, "fixed": fixed})
+    text = _dump({"request": request.prompt, "instrument": request.instrument, "fixed": fixed})
+    return f"{text}\n\n{memory}" if memory else text
 
 
-def melody_user(request: ComposeRequest, plan: CompositionPlan) -> str:
-    return _dump(
+def melody_user(request: ComposeRequest, plan: CompositionPlan, exemplars: str = "") -> str:
+    text = _dump(
         {
             "request": request.prompt,
             **_constraints(plan, request.instrument),
             "plan": plan.model_dump(),
+        }
+    )
+    return f"{text}\n\n{exemplars}" if exemplars else text
+
+
+SINGLE = """You are a composer. In one step, plan and write a short piece from the user's request: \
+the plan (title, key, time signature, tempo, number of bars, mood, sections, one chord symbol per \
+bar), a single-line melody, and an accompaniment pattern with one chord per bar.
+
+Read the request carefully: if it names a key, meter, tempo, length or range, follow it exactly. \
+Values under "fixed" must be used as given.
+
+The melody must follow these rules: every bar's durations add up to the bar length; durations \
+come from 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4; every pitch is inside the instrument range; most \
+notes are in the key; the first note of most bars is a tone of that bar's chord; no leap between \
+consecutive notes exceeds an octave; the last note is the tonic. Keys look like "D minor" or \
+"Bb major"; time signatures are one of 4/4, 3/4, 2/4, 6/8; pitches look like "C4", "F#5", "Bb3"."""
+
+
+def single_user(request: ComposeRequest) -> str:
+    fixed = request.model_dump(
+        include={"key", "time_signature", "tempo_bpm", "bars"}, exclude_none=True
+    )
+    low, high = theory.INSTRUMENT_RANGES[request.instrument]
+    return _dump(
+        {
+            "request": request.prompt,
+            "instrument": request.instrument,
+            "instrument_range": [theory.midi_to_name(low), theory.midi_to_name(high)],
+            "fixed": fixed,
         }
     )
 

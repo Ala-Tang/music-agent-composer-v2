@@ -83,7 +83,7 @@ def test_bundled_cases_are_well_formed(cases):
     assert len(cases) >= 20
     assert len({case.id for case in cases}) == len(cases)
     for case in cases:
-        assert case.tags and case.tags[0] in {"free", "partial", "explicit"}
+        assert case.tags and case.tags[0] in {"free", "partial", "explicit", "hard"}
         if case.key:
             theory.parse_key(case.key)
     assert {case.instrument for case in cases} == {"violin", "flute", "piano", "voice"}
@@ -312,7 +312,7 @@ def test_cli_dry_run_calls_nothing(tmp_path, capsys):
     assert code == 0
     assert not (tmp_path / "results").exists()
     out = capsys.readouterr().out
-    assert "24 cases x 1 reps = 24 runs, 72-120 model calls" in out
+    assert "40 cases x 1 reps = 40 runs, 120-200 model calls" in out
     assert "march-explicit" in out
 
 
@@ -334,3 +334,15 @@ def test_cli_reports_when_nothing_could_be_scored(tmp_path, capsys, monkeypatch)
     )
     assert code == 1
     assert "nothing was scored" in capsys.readouterr().out
+
+
+def test_agent_and_oneshot_revisers_are_both_scored(cases, tmp_path):
+    agent, _ = run_eval(cases[:2], scripted(flaws=True), output_dir=tmp_path, reviser="agent")
+    oneshot, _ = run_eval(cases[:2], scripted(flaws=True), output_dir=tmp_path, reviser="oneshot")
+
+    assert all(r.final_pass for r in agent + oneshot)
+    assert all(r.tool_calls >= 4 and r.rejected_tool_calls == 0 for r in agent)
+    assert all(r.tool_calls == 0 for r in oneshot)
+    summary = summarize(agent, [])
+    assert summary["tool_calls"] == sum(r.tool_calls for r in agent)
+    assert "修订 Agent 工具调用" in render_report(summary, agent, [], {"reviser": "agent"})

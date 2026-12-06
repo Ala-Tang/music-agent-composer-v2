@@ -1,0 +1,101 @@
+{
+  "meta": {
+    "name": "haiku-agent-probe",
+    "backend": "claude-claude-haiku-5-5",
+    "cases_file": "evals\\cases.json",
+    "case_count": 3,
+    "reps": 1,
+    "max_revisions": 2,
+    "reviser": "agent",
+    "workers": 3,
+    "started_at": "2026-12-06T05:12:38"
+  },
+  "summary": {
+    "cases": 3,
+    "errors": 0,
+    "first_pass": {
+      "count": 2,
+      "total": 3,
+      "rate": 0.6667,
+      "ci95": [
+        0.2077,
+        0.9385
+      ]
+    },
+    "final_pass": {
+      "count": 3,
+      "total": 3,
+      "rate": 1.0,
+      "ci95": [
+        0.4385,
+        1.0
+      ]
+    },
+    "rescue": {
+      "count": 1,
+      "total": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    "mean_revisions": 0.333,
+    "tool_calls": 8,
+    "rejected_tool_calls": 0,
+    "status_counts": {
+      "ok": 3
+    },
+    "first_failed_rules": {
+      "leap_too_large": 1
+    },
+    "final_failed_rules": {},
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 1.0,
+      "in_key_ratio": 1.0,
+      "max_leap_semitones": 10.3333,
+      "note_count": 76.3333,
+      "pitch_range_semitones": 19.3333,
+      "rest_ratio": 0.0
+    },
+    "by_tag": {
+      "free": {
+        "cases": 2,
+        "first_pass_rate": 0.5,
+        "final_pass_rate": 1.0
+      },
+      "en": {
+        "cases": 3,
+        "first_pass_rate": 0.6667,
+        "final_pass_rate": 1.0
+      },
+      "stress": {
+        "cases": 1,
+        "first_pass_rate": 0.0,
+        "final_pass_rate": 1.0
+      },
+      "partial": {
+        "cases": 1,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0
+      }
+    },
+    "usage": {
+      "calls": 12,
+      "input_tokens": 26347,
+      "output_tokens": 16764
+    },
+    "latency_s": {
+      "mean": 27.94,
+      "median": 17.78,
+      "max": 49.95
+    },
+    "backends": [
+      "claude:claude-haiku-5-5"
+    ],
+    "served_models": [
+      "claude-haiku-5-5"
+    ],
+    "error_kinds": {}
+  }
+}

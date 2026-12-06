@@ -1,0 +1,222 @@
+{
+  "meta": {
+    "name": "offline-adherence",
+    "backend": "scripted",
+    "cases_file": "evals\\cases.json",
+    "case_count": 40,
+    "reps": 1,
+    "max_revisions": 2,
+    "reviser": "agent",
+    "workers": 1,
+    "started_at": "2026-12-06T23:02:48"
+  },
+  "summary": {
+    "cases": 40,
+    "errors": 0,
+    "first_pass": {
+      "count": 40,
+      "total": 40,
+      "rate": 1.0,
+      "ci95": [
+        0.9124,
+        1.0
+      ]
+    },
+    "final_pass": {
+      "count": 40,
+      "total": 40,
+      "rate": 1.0,
+      "ci95": [
+        0.9124,
+        1.0
+      ]
+    },
+    "rescue": {
+      "count": 0,
+      "total": 0,
+      "rate": null,
+      "ci95": [
+        0.0,
+        1.0
+      ]
+    },
+    "mean_revisions": 0.0,
+    "tool_calls": 0,
+    "rejected_tool_calls": 0,
+    "status_counts": {
+      "ok": 40
+    },
+    "first_failed_rules": {},
+    "final_failed_rules": {},
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 1.0,
+      "in_key_ratio": 1.0,
+      "max_leap_semitones": 3.85,
+      "note_count": 24.325,
+      "pitch_range_semitones": 8.4,
+      "rest_ratio": 0.0
+    },
+    "adherence": {
+      "all": {
+        "count": 17,
+        "total": 39,
+        "rate": 0.4359,
+        "ci95": [
+          0.293,
+          0.5902
+        ]
+      },
+      "by_attribute": {
+        "time_signature": {
+          "count": 12,
+          "total": 16,
+          "rate": 0.75,
+          "ci95": [
+            0.505,
+            0.8982
+          ],
+          "partial_rate": 0.75
+        },
+        "mode": {
+          "count": 4,
+          "total": 4,
+          "rate": 1.0,
+          "ci95": [
+            0.5101,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "mode_detected": {
+          "count": 1,
+          "total": 4,
+          "rate": 0.25,
+          "ci95": [
+            0.0456,
+            0.6994
+          ],
+          "partial_rate": 0.25
+        },
+        "tempo": {
+          "count": 14,
+          "total": 18,
+          "rate": 0.7778,
+          "ci95": [
+            0.5478,
+            0.91
+          ],
+          "partial_rate": 0.7778
+        },
+        "key": {
+          "count": 13,
+          "total": 22,
+          "rate": 0.5909,
+          "ci95": [
+            0.3873,
+            0.7674
+          ],
+          "partial_rate": 0.5909
+        },
+        "key_detected": {
+          "count": 7,
+          "total": 22,
+          "rate": 0.3182,
+          "ci95": [
+            0.1636,
+            0.5268
+          ],
+          "partial_rate": 0.5
+        },
+        "bars": {
+          "count": 18,
+          "total": 22,
+          "rate": 0.8182,
+          "ci95": [
+            0.6148,
+            0.9269
+          ],
+          "partial_rate": 0.8182
+        },
+        "range": {
+          "count": 3,
+          "total": 3,
+          "rate": 1.0,
+          "ci95": [
+            0.4385,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "pitch_classes": {
+          "count": 0,
+          "total": 2,
+          "rate": 0.0,
+          "ci95": [
+            0.0,
+            0.6576
+          ],
+          "partial_rate": 0.0
+        }
+      }
+    },
+    "by_tag": {
+      "free": {
+        "cases": 7,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.5
+      },
+      "en": {
+        "cases": 31,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.4667
+      },
+      "zh": {
+        "cases": 9,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.3333
+      },
+      "stress": {
+        "cases": 4,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "partial": {
+        "cases": 11,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.8182
+      },
+      "explicit": {
+        "cases": 6,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.5
+      },
+      "hard": {
+        "cases": 16,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.125
+      }
+    },
+    "usage": {
+      "calls": 0,
+      "input_tokens": 0,
+      "output_tokens": 0
+    },
+    "latency_s": {
+      "mean": 0.16,
+      "median": 0.14,
+      "max": 0.33
+    },
+    "backends": [
+      "scripted"
+    ],
+    "served_models": [],
+    "error_kinds": {}
+  }
+}

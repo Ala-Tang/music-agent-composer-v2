@@ -110,9 +110,172 @@ def _decompose(length: float) -> list[float]:
 class ScriptedBackend:
     name = "scripted"
 
-    def __init__(self, seed: int = 0, inject_flaws: bool = False) -> None:
+    def __init__(self, seed: int = 0, inject_flaws: bool = False, agent_fumbles: bool = False) -> None:
         self.seed = seed
         self.inject_flaws = inject_flaws
+        # 为 True 时，修订 Agent 第一次改小节会故意写错时值，用来测试“工具报错 -> 自己改正”。
+        self.agent_fumbles = agent_fumbles
+
+    # ---------- 曲式流水线 ----------
+
+    def _form(self, context: dict[str, Any]):
+        from composer.form import default_form
+
+        return default_form(context["plan"].bars)
+
+    def _section(self, context: dict[str, Any]) -> Melody:
+        """写一段：变奏段复制参照段再改结尾；新段按这一段的和弦单独写。最后按要求的终止调整结尾音。"""
+        plan, section, request = context["plan"], context["section"], context["request"]
+        reference = context.get("reference")
+        if reference is not None:
+            melody = reference.model_copy(deep=True)
+        else:
+            sub = plan.model_copy(
+                update={"bars": section.bars, "chord_progression": list(context["chords"]) or [theory.tonic_chord_symbol(theory.parse_key(plan.key))] * section.bars}
+            )
+            salt = sum(ord(c) for c in section.label)
+            melody = self._melody({"plan": sub, "request": request.model_copy(update={"seed": request.seed + salt})})
+        key = theory.parse_key(plan.key)
+        tonic = key.tonic.pitchClass
+        target_pc = tonic if section.cadence == "authentic" else (tonic + 7) % 12
+        bars = [bar.model_copy(deep=True) for bar in melody.bars]
+        for b in range(len(bars) - 1, -1, -1):
+            notes = bars[b].notes
+            for n in range(len(notes) - 1, -1, -1):
+                if theory.is_rest(notes[n].pitch):
+                    continue
+                midi = theory.parse_pitch(notes[n].pitch).midi
+                nearest = min((m for m in range(midi - 6, midi + 7) if m % 12 == target_pc), key=lambda m: abs(m - midi))
+                notes[n] = Note(pitch=theory.midi_to_name(nearest), duration=notes[n].duration)
+                return Melody(bars=bars)
+        return Melody(bars=bars)
+
+    def _single(self, context: dict[str, Any]):
+        """一步写完：离线后端就是把三步按顺序做一遍。"""
+        from composer.nodes import normalize_plan
+        from composer.schemas import FullDraft
+
+        request = context["request"]
+        plan = normalize_plan(self._plan({"request": request}), request)
+        melody = self._melody({"request": request, "plan": plan})
+        arrangement = self._arrange({"request": request, "plan": plan, "melody": melody})
+        return FullDraft(plan=plan, melody=melody, arrangement=arrangement)
+
+    @staticmethod
+    def _critic_turn(turn: int, workspace):
+        """离线的结构评审：先看曲式报告，再按报告里的第一个问题提修改要求。"""
+        import re
+
+        from composer.agent import AgentTurn, ToolCall
+        from composer.form import structure_report
+
+        if turn == 1:
+            name, tool_input = "form_report", {}
+        else:
+            report = structure_report(workspace.melody, workspace.plan, workspace.form)
+            fixes = []
+            for problem in report["problems"][:1]:
+                match = re.search(r"bars (\d+)-(\d+)", problem)
+                if match:
+                    fixes.append({"bar_start": int(match.group(1)), "bar_end": int(match.group(2)), "instruction": problem})
+            name = "submit_critique"
+            tool_input = {"ok": not fixes, "summary": f"form score {report['score']}", "fixes": fixes}
+        call = ToolCall(id=f"critic_{turn}", name=name, input=tool_input)
+        return AgentTurn(tool_calls=[call], content=[{"type": "tool_use", "id": call.id, "name": name, "input": tool_input}])
+
+    # ---------- 离线评审：只看规则能看到的东西，用来测评审流程本身 ----------
+
+    @staticmethod
+    def _quality(plan, melody, arrangement, instrument) -> float:
+        """规则错误越少、用到的音越多、落在主音上，分越高。看不出小节顺序被打乱。"""
+        report = theory.validate(plan, melody, arrangement, instrument)
+        distinct = len({n.pitch for bar in melody.bars for n in bar.notes if not theory.is_rest(n.pitch)})
+        return -10.0 * len(report.errors) - 2.0 * len(report.warnings) + min(distinct, 8)
+
+    def _judge(self, context: dict[str, Any]):
+        from composer.judge import DimensionScore, RubricScores
+
+        quality = self._quality(context["plan"], context["melody"], context["arrangement"], context["instrument"])
+        value = max(1, min(5, round(3 + quality / 4)))
+        entry = DimensionScore(score=value, reason="offline heuristic")
+        return RubricScores(structure=entry, harmony=entry, rhythm=entry, idiom=entry, form=entry, prompt_match=entry)
+
+    def _compare(self, context: dict[str, Any]):
+        from composer.judge import PairVerdict
+
+        args = (context["plan"], context["arrangement"], context["instrument"])
+        qa = self._quality(args[0], context["a"], args[1], args[2])
+        qb = self._quality(args[0], context["b"], args[1], args[2])
+        # 打平时选 A：故意留一个位置偏差，测试“调换顺序后是否一致”能把它查出来
+        return PairVerdict(better="A" if qa >= qb else "B", reason=f"heuristic {qa:g} vs {qb:g}")
+
+    # ---------- 修订 Agent 的离线策略 ----------
+
+    def next_turn(
+        self,
+        *,
+        system: str,
+        messages: list[dict[str, Any]],
+        tools: list[dict[str, Any]],
+        workspace: Any,
+    ) -> Any:
+        """按固定套路出招：查错 -> 读出错的小节 -> 改 -> 再查 -> 交卷。
+
+        和 Claude 走同一个 harness、同一套工具，只是“想下一步做什么”这件事
+        由规则代替模型。用 repair() 算出改好的旋律，再拆成逐小节的 replace_bar。
+        """
+        from composer.agent import AgentTurn, ToolCall
+
+        turn = sum(1 for m in messages if m["role"] == "assistant") + 1
+        from composer.form import StructureWorkspace
+
+        if isinstance(workspace, StructureWorkspace):
+            return self._critic_turn(turn, workspace)
+
+        def make(calls: list[tuple[str, dict[str, Any]]]) -> AgentTurn:
+            tool_calls = [
+                ToolCall(id=f"call_{turn}_{i}", name=name, input=tool_input)
+                for i, (name, tool_input) in enumerate(calls)
+            ]
+            content = [
+                {"type": "tool_use", "id": c.id, "name": c.name, "input": c.input} for c in tool_calls
+            ]
+            return AgentTurn(tool_calls=tool_calls, content=content)
+
+        report = workspace.validate()
+        if workspace.required_edit_bars and not (workspace.edited_bars & workspace.required_edit_bars) and turn > 1:
+            # 结构评审要求改的小节：离线策略只是原样重写一遍第一个，用来走通流程
+            bar = min(workspace.required_edit_bars)
+            notes = [n.model_dump() for n in workspace.melody.bars[bar - 1].notes]
+            return make([("replace_bar", {"bar": bar, "notes": notes})])
+        if turn == 1:
+            return make([("check_melody", {})])
+        if turn == 2:
+            bars = sorted({i.bar for i in report.errors if i.bar is not None}) or [1, len(workspace.melody.bars)]
+            return make([("get_bars", {"start": min(bars), "end": max(bars)})])
+        if turn == 3 and self.agent_fumbles:
+            first = workspace.melody.bars[0]
+            bad = [{"pitch": n.pitch, "duration": 0.3} for n in first.notes]
+            return make([("replace_bar", {"bar": 1, "notes": bad})])
+        if report.passed:
+            return make([("finish", {"summary": "fixed the bars the checker reported"})])
+        repaired, _ = repair(
+            plan=workspace.plan,
+            melody=workspace.melody,
+            arrangement=workspace.arrangement,
+            instrument=workspace.instrument,
+            report=report,
+        )
+        edits = [
+            (
+                "replace_bar",
+                {"bar": index, "notes": [n.model_dump() for n in new.notes]},
+            )
+            for index, (old, new) in enumerate(zip(workspace.melody.bars, repaired.bars), start=1)
+            if old != new
+        ]
+        # 一轮里同时发出多个 replace_bar（并行工具调用），改完下一轮再查。
+        return make(edits + [("check_melody", {})])
 
     def generate(
         self,
@@ -128,6 +291,11 @@ class ScriptedBackend:
             "melody": self._melody,
             "arrange": self._arrange,
             "revise": self._revise,
+            "single": self._single,
+            "form": self._form,
+            "section": self._section,
+            "judge": self._judge,
+            "compare": self._compare,
         }
         if task not in handlers:
             raise LLMError(f"scripted backend has no handler for task '{task}'")

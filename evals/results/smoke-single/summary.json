@@ -1,0 +1,127 @@
+{
+  "meta": {
+    "name": "smoke-single",
+    "backend": "claude-claude-haiku-5-5",
+    "cases_file": "evals\\cases.json",
+    "case_count": 1,
+    "reps": 1,
+    "max_revisions": 2,
+    "reviser": "agent",
+    "options": {
+      "reviser": "agent",
+      "feedback": "rules",
+      "toolset": "basic",
+      "pipeline": "single",
+      "exemplars": 0,
+      "max_tool_calls": 16
+    },
+    "best_of": 1,
+    "drafts": "same",
+    "judge": null,
+    "workers": 1,
+    "started_at": "2026-12-06T23:29:44"
+  },
+  "summary": {
+    "cases": 1,
+    "errors": 0,
+    "first_pass": {
+      "count": 1,
+      "total": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    "final_pass": {
+      "count": 1,
+      "total": 1,
+      "rate": 1.0,
+      "ci95": [
+        0.2065,
+        1.0
+      ]
+    },
+    "rescue": {
+      "count": 0,
+      "total": 0,
+      "rate": null,
+      "ci95": [
+        0.0,
+        1.0
+      ]
+    },
+    "mean_revisions": 0.0,
+    "tool_calls": 0,
+    "rejected_tool_calls": 0,
+    "status_counts": {
+      "ok": 1
+    },
+    "first_failed_rules": {},
+    "final_failed_rules": {},
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 1.0,
+      "in_key_ratio": 1.0,
+      "max_leap_semitones": 11.0,
+      "note_count": 22.0,
+      "pitch_range_semitones": 19.0,
+      "rest_ratio": 0.0
+    },
+    "adherence": {
+      "all": {
+        "count": 1,
+        "total": 1,
+        "rate": 1.0,
+        "ci95": [
+          0.2065,
+          1.0
+        ]
+      },
+      "by_attribute": {
+        "time_signature": {
+          "count": 1,
+          "total": 1,
+          "rate": 1.0,
+          "ci95": [
+            0.2065,
+            1.0
+          ],
+          "partial_rate": 1.0
+        }
+      }
+    },
+    "judge": null,
+    "judge_usage": {},
+    "by_tag": {
+      "free": {
+        "cases": 1,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "en": {
+        "cases": 1,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      }
+    },
+    "usage": {
+      "calls": 1,
+      "input_tokens": 2182,
+      "output_tokens": 1238
+    },
+    "latency_s": {
+      "mean": 8.97,
+      "median": 8.97,
+      "max": 8.97
+    },
+    "backends": [
+      "claude:claude-haiku-5-5"
+    ],
+    "served_models": [
+      "claude-haiku-5-5"
+    ],
+    "error_kinds": {}
+  }
+}

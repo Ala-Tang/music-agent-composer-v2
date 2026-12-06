@@ -1,0 +1,254 @@
+{
+  "meta": {
+    "name": "exp-staged-norev",
+    "backend": "claude-claude-haiku-5-5",
+    "cases_file": "evals\\cases.json",
+    "case_count": 40,
+    "reps": 2,
+    "max_revisions": 0,
+    "reviser": "agent",
+    "options": {
+      "reviser": "agent",
+      "feedback": "rules",
+      "toolset": "basic",
+      "pipeline": "staged",
+      "exemplars": 0,
+      "max_tool_calls": 16
+    },
+    "best_of": 1,
+    "drafts": "same",
+    "judge": "claude-sonnet-5-5",
+    "workers": 4,
+    "started_at": "2026-12-06T23:54:34"
+  },
+  "summary": {
+    "cases": 80,
+    "errors": 0,
+    "first_pass": {
+      "count": 74,
+      "total": 80,
+      "rate": 0.925,
+      "ci95": [
+        0.8459,
+        0.9652
+      ]
+    },
+    "final_pass": {
+      "count": 74,
+      "total": 80,
+      "rate": 0.925,
+      "ci95": [
+        0.8459,
+        0.9652
+      ]
+    },
+    "rescue": {
+      "count": 0,
+      "total": 6,
+      "rate": 0.0,
+      "ci95": [
+        0.0,
+        0.3903
+      ]
+    },
+    "mean_revisions": 0.0,
+    "tool_calls": 0,
+    "rejected_tool_calls": 0,
+    "status_counts": {
+      "ok": 80
+    },
+    "first_failed_rules": {
+      "leap_too_large": 6
+    },
+    "final_failed_rules": {
+      "leap_too_large": 6
+    },
+    "mean_metrics": {
+      "downbeat_chord_tone_ratio": 0.9961,
+      "in_key_ratio": 0.994,
+      "max_leap_semitones": 9.4,
+      "note_count": 47.3625,
+      "pitch_range_semitones": 16.7375,
+      "rest_ratio": 0.0
+    },
+    "adherence": {
+      "all": {
+        "count": 75,
+        "total": 78,
+        "rate": 0.9615,
+        "ci95": [
+          0.8929,
+          0.9868
+        ]
+      },
+      "by_attribute": {
+        "time_signature": {
+          "count": 32,
+          "total": 32,
+          "rate": 1.0,
+          "ci95": [
+            0.8928,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "mode": {
+          "count": 8,
+          "total": 8,
+          "rate": 1.0,
+          "ci95": [
+            0.6756,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "mode_detected": {
+          "count": 7,
+          "total": 8,
+          "rate": 0.875,
+          "ci95": [
+            0.5291,
+            0.9776
+          ],
+          "partial_rate": 0.875
+        },
+        "tempo": {
+          "count": 36,
+          "total": 36,
+          "rate": 1.0,
+          "ci95": [
+            0.9036,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "key": {
+          "count": 44,
+          "total": 44,
+          "rate": 1.0,
+          "ci95": [
+            0.9197,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "key_detected": {
+          "count": 43,
+          "total": 44,
+          "rate": 0.9773,
+          "ci95": [
+            0.8819,
+            0.996
+          ],
+          "partial_rate": 1.0
+        },
+        "bars": {
+          "count": 44,
+          "total": 44,
+          "rate": 1.0,
+          "ci95": [
+            0.9197,
+            1.0
+          ],
+          "partial_rate": 1.0
+        },
+        "range": {
+          "count": 5,
+          "total": 6,
+          "rate": 0.8333,
+          "ci95": [
+            0.4365,
+            0.9699
+          ],
+          "partial_rate": 0.8333
+        },
+        "pitch_classes": {
+          "count": 4,
+          "total": 4,
+          "rate": 1.0,
+          "ci95": [
+            0.5101,
+            1.0
+          ],
+          "partial_rate": 1.0
+        }
+      }
+    },
+    "judge": {
+      "structure": 3.925,
+      "harmony": 4.075,
+      "rhythm": 3.225,
+      "idiom": 3.85,
+      "form": 3.788,
+      "prompt_match": 3.938,
+      "mean": 3.8,
+      "pieces": 80
+    },
+    "judge_usage": {
+      "calls": 80,
+      "input_tokens": 123163,
+      "output_tokens": 31520
+    },
+    "by_tag": {
+      "free": {
+        "cases": 14,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 0.9167
+      },
+      "en": {
+        "cases": 62,
+        "first_pass_rate": 0.9194,
+        "final_pass_rate": 0.9194,
+        "adherence_rate": 0.9667
+      },
+      "zh": {
+        "cases": 18,
+        "first_pass_rate": 0.9444,
+        "final_pass_rate": 0.9444,
+        "adherence_rate": 0.9444
+      },
+      "stress": {
+        "cases": 8,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "partial": {
+        "cases": 22,
+        "first_pass_rate": 0.8182,
+        "final_pass_rate": 0.8182,
+        "adherence_rate": 0.9545
+      },
+      "explicit": {
+        "cases": 12,
+        "first_pass_rate": 1.0,
+        "final_pass_rate": 1.0,
+        "adherence_rate": 1.0
+      },
+      "hard": {
+        "cases": 32,
+        "first_pass_rate": 0.9375,
+        "final_pass_rate": 0.9375,
+        "adherence_rate": 0.9688
+      }
+    },
+    "usage": {
+      "calls": 240,
+      "input_tokens": 385599,
+      "output_tokens": 260523
+    },
+    "latency_s": {
+      "mean": 21.55,
+      "median": 21.55,
+      "max": 41.88
+    },
+    "backends": [
+      "claude:claude-haiku-5-5"
+    ],
+    "served_models": [
+      "claude-haiku-5-5"
+    ],
+    "error_kinds": {}
+  }
+}

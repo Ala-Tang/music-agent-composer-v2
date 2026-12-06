@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "name": "judge-sonnet-20",
+    "judge": "claude:claude-sonnet-5-5",
+    "tunes": 20,
+    "usage": {
+      "calls": 154,
+      "input_tokens": 228342,
+      "output_tokens": 18211
+    }
+  },
+  "summary": {
+    "accuracy": {
+      "count": 141,
+      "total": 154,
+      "rate": 0.9156,
+      "ci95": [
+        0.8609,
+        0.95
+      ]
+    },
+    "by_degradation": {
+      "shuffle_bars": {
+        "count": 32,
+        "total": 40,
+        "rate": 0.8,
+        "ci95": [
+          0.6524,
+          0.895
+        ]
+      },
+      "out_of_key": {
+        "count": 40,
+        "total": 40,
+        "rate": 1.0,
+        "ci95": [
+          0.9124,
+          1.0
+        ]
+      },
+      "no_cadence": {
+        "count": 29,
+        "total": 34,
+        "rate": 0.8529,
+        "ci95": [
+          0.6987,
+          0.9355
+        ]
+      },
+      "flat_contour": {
+        "count": 40,
+        "total": 40,
+        "rate": 1.0,
+        "ci95": [
+          0.9124,
+          1.0
+        ]
+      }
+    },
+    "position_consistency": {
+      "count": 68,
+      "total": 77,
+      "rate": 0.8831,
+      "ci95": [
+        0.7925,
+        0.9373
+      ]
+    },
+    "picked_a_share": 0.5195
+  }
+}

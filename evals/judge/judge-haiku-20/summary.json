@@ -1,0 +1,71 @@
+{
+  "meta": {
+    "name": "judge-haiku-20",
+    "judge": "claude:claude-haiku-5-5",
+    "tunes": 20,
+    "usage": {
+      "calls": 154,
+      "input_tokens": 228342,
+      "output_tokens": 58542
+    }
+  },
+  "summary": {
+    "accuracy": {
+      "count": 126,
+      "total": 154,
+      "rate": 0.8182,
+      "ci95": [
+        0.7498,
+        0.8711
+      ]
+    },
+    "by_degradation": {
+      "shuffle_bars": {
+        "count": 26,
+        "total": 40,
+        "rate": 0.65,
+        "ci95": [
+          0.4951,
+          0.7787
+        ]
+      },
+      "out_of_key": {
+        "count": 37,
+        "total": 40,
+        "rate": 0.925,
+        "ci95": [
+          0.8014,
+          0.9742
+        ]
+      },
+      "no_cadence": {
+        "count": 23,
+        "total": 34,
+        "rate": 0.6765,
+        "ci95": [
+          0.5084,
+          0.8087
+        ]
+      },
+      "flat_contour": {
+        "count": 40,
+        "total": 40,
+        "rate": 1.0,
+        "ci95": [
+          0.9124,
+          1.0
+        ]
+      }
+    },
+    "position_consistency": {
+      "count": 59,
+      "total": 77,
+      "rate": 0.7662,
+      "ci95": [
+        0.6605,
+        0.8467
+      ]
+    },
+    "picked_a_share": 0.4481
+  }
+}

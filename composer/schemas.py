@@ -62,6 +62,44 @@ class Arrangement(BaseModel):
     chords: list[str] = Field(description="Exactly one chord symbol per bar")
 
 
+class FormSection(BaseModel):
+    label: str = Field(description='Section label: "A", "B", "C", or a variation such as "A\'" (A with a prime)')
+    bars: int = Field(description="Number of bars in this section")
+    cadence: Literal["half", "authentic"] = Field(
+        description='How the section ends: "half" on a dominant chord tone (open), "authentic" on the tonic (closed)'
+    )
+    role: str = Field(description="One short phrase: what this section does musically")
+
+
+class FormPlan(BaseModel):
+    """曲式规划：分几段、每段几小节、怎么收尾，以及贯穿全曲的动机。"""
+
+    motif: str = Field(description="The main motif in words: rhythm and contour of its first bar or two")
+    sections: list[FormSection]
+
+
+class StructureFix(BaseModel):
+    bar_start: int = Field(description="First bar to change, 1-based")
+    bar_end: int = Field(description="Last bar to change, 1-based, inclusive")
+    instruction: str = Field(description="What to change, concretely")
+
+
+class Critique(BaseModel):
+    """结构评审 Agent 的结论：结构没问题，或者给出具体到小节的修改要求。"""
+
+    ok: bool
+    fixes: list[StructureFix] = Field(default_factory=list)
+    summary: str = ""
+
+
+class FullDraft(BaseModel):
+    """一步写完（pipeline="single"）时，一次调用同时给出规划、旋律和编配。"""
+
+    plan: CompositionPlan
+    melody: Melody
+    arrangement: Arrangement
+
+
 class Revision(BaseModel):
     melody: Melody
     change_notes: str = Field(description="Briefly, what was changed and why")
@@ -91,6 +129,32 @@ class ValidationReport(BaseModel):
         return [i for i in self.issues if i.severity == "warning"]
 
 
+class AgentStep(BaseModel):
+    """修订 Agent 的一次工具调用。trace 里按调用顺序排列。"""
+
+    turn: int = Field(description="第几轮模型输出（从 1 开始）")
+    tool: str
+    input: str = Field(description="调用参数，过长时截断")
+    ok: bool = Field(description="False 表示工具拒绝了这次调用")
+    result: str = Field(description="工具返回给模型的结果，过长时截断")
+
+
+class BarEdit(BaseModel):
+    bar: int = Field(ge=1, description="1-based bar number")
+    notes: list[Note]
+
+
+class ReviewDecision(BaseModel):
+    """人工审核给出的决定，用来恢复暂停的工作流。
+
+    approve：照现在的结果渲染；edit：按 edits 改写小节后重新校验；reject：不渲染，直接结束。
+    """
+
+    action: Literal["approve", "edit", "reject"]
+    edits: list[BarEdit] = Field(default_factory=list)
+    note: str = ""
+
+
 class AttemptRecord(BaseModel):
     """一次校验的摘要。history 里每校验一次追加一条。"""
 
@@ -113,6 +177,9 @@ class ComposeRequest(BaseModel):
     instrument: InstrumentName = "violin"
     max_revisions: int = Field(default=2, ge=0, le=5)
     seed: int = Field(default=0, description="只影响离线规则后端，用于复现结果")
+    user_id: Optional[str] = Field(
+        default=None, max_length=64, description="开了记忆时，按用户读写偏好和写过的曲子"
+    )
 
     @field_validator("key")
     @classmethod
@@ -132,3 +199,17 @@ class ComposeResponse(BaseModel):
     revisions: int
     history: list[AttemptRecord]
     files: dict[str, str]
+    revision_trace: list[AgentStep] = Field(
+        default_factory=list, description="修订 Agent 每次工具调用的记录；一次性修订时为空"
+    )
+    review: Optional[str] = Field(
+        default=None, description="人工审核的结果：approved / rejected；没开人工审核时为空"
+    )
+    references: list[str] = Field(default_factory=list, description="写旋律时参考的民歌标题")
+    trace_id: Optional[str] = Field(default=None, description="开了链路追踪时，这次作曲的 trace id")
+    form: Optional[FormPlan] = Field(default=None, description="曲式规划（pipeline=form 时）")
+    structure: Optional[dict] = Field(default=None, description="曲式检查的结果（pipeline=form 时）")
+    critique: Optional[Critique] = Field(default=None, description="结构评审 Agent 的结论（pipeline=form 时）")
+    reference_overlap: Optional[float] = Field(
+        default=None, description="和参考旋律最长相同音程片段占比（0 到 1），查照抄用；没参考时为空"
+    )
