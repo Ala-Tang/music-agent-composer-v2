@@ -89,3 +89,17 @@ def test_backend_failure_becomes_502(tmp_path):
         app.dependency_overrides.clear()
     assert response.status_code == 502
     assert response.json()["detail"] == "upstream model unavailable"
+
+
+def test_demo_page_is_served(client):
+    response = client.get("/")
+    assert response.status_code == 200
+    assert "Music Agent Composer" in response.text
+
+
+def test_backend_query_param_picks_backend(client):
+    clean = client.post("/compose?backend=scripted", json={"prompt": "a calm waltz", "bars": 8}).json()
+    assert clean["revisions"] == 0
+    flawed = client.post("/compose?backend=scripted-flaws", json={"prompt": "a calm waltz", "bars": 8}).json()
+    assert flawed["revisions"] == 1
+    assert client.post("/compose?backend=nope", json={"prompt": "x"}).status_code == 422

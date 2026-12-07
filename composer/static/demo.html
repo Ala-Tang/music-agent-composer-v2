@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Music Agent Composer</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #1f2328; --muted: #5b6470; --line: #d9dde3;
+    --accent: #2f5fd0; --ok: #1a7f37; --bad: #c0362c; --warn: #9a6700; --chip: #eef2fb;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font: 15px/1.5 "Segoe UI", system-ui, sans-serif; }
+  header { padding: 20px 24px 8px; }
+  h1 { margin: 0; font-size: 22px; }
+  header p { margin: 4px 0 0; color: var(--muted); }
+  main { display: grid; grid-template-columns: 340px 1fr; gap: 16px; padding: 16px 24px 32px; }
+  @media (max-width: 900px) { main { grid-template-columns: 1fr; } }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 16px; }
+  .card h2 { margin: 0 0 10px; font-size: 15px; }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 10px 0 4px; }
+  textarea, select, input { width: 100%; padding: 8px; border: 1px solid var(--line); border-radius: 6px; font: inherit; background: #fff; }
+  textarea { min-height: 70px; resize: vertical; }
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  .backend label { display: flex; gap: 8px; align-items: flex-start; color: var(--ink); font-size: 14px; margin: 6px 0; }
+  .backend input { width: auto; margin-top: 4px; }
+  .backend small { color: var(--muted); display: block; }
+  button { margin-top: 14px; width: 100%; padding: 10px; border: 0; border-radius: 6px; background: var(--accent); color: #fff; font: 600 15px inherit; cursor: pointer; }
+  button:disabled { opacity: .6; cursor: wait; }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .examples span { background: var(--chip); border-radius: 12px; padding: 2px 10px; font-size: 12px; cursor: pointer; }
+  .results { display: grid; gap: 16px; align-content: start; }
+  .flow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .step { padding: 6px 10px; border-radius: 6px; background: var(--chip); font-size: 13px; }
+  .step.pass { background: #dafbe1; color: var(--ok); }
+  .step.fail { background: #ffebe9; color: var(--bad); }
+  .arrow { color: var(--muted); }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; }
+  .kv { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; }
+  .kv div { background: var(--bg); border-radius: 6px; padding: 6px 8px; }
+  .kv b { display: block; font-size: 12px; color: var(--muted); font-weight: 600; }
+  .sev-error { color: var(--bad); font-weight: 600; }
+  .sev-warning { color: var(--warn); font-weight: 600; }
+  #score { overflow-x: auto; min-height: 60px; }
+  .muted { color: var(--muted); }
+  .err { color: var(--bad); white-space: pre-wrap; }
+  .hidden { display: none; }
+  midi-player { width: 100%; margin-bottom: 8px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Music Agent Composer</h1>
+  <p>LangGraph workflow: plan → melody → arrangement → rule validation → revision loop → render</p>
+</header>
+<main>
+  <section class="card">
+    <h2>Request</h2>
+    <label for="prompt">Prompt</label>
+    <textarea id="prompt">a calm waltz for violin</textarea>
+    <div class="examples">
+      <span>a lively dance in G major</span><span>一首安静的钢琴夜曲</span><span>a cheerful, sunny tune</span><span>a very short musical motif</span>
+    </div>
+    <div class="row2">
+      <div><label for="instrument">Instrument</label>
+        <select id="instrument"><option>violin</option><option>flute</option><option>piano</option><option>voice</option></select></div>
+      <div><label for="bars">Bars (optional)</label><input id="bars" type="number" min="2" max="32" placeholder="auto"></div>
+    </div>
+    <div class="row2">
+      <div><label for="maxrev">Max revisions</label><input id="maxrev" type="number" min="0" max="5" value="2"></div>
+      <div><label for="seed">Seed (offline)</label><input id="seed" type="number" value="0"></div>
+    </div>
+    <label>Backend</label>
+    <div class="backend">
+      <label><input type="radio" name="backend" value="claude" checked><span>Claude<small>real model, structured outputs</small></span></label>
+      <label><input type="radio" name="backend" value="scripted"><span>Offline<small>deterministic rules, no API call</small></span></label>
+      <label><input type="radio" name="backend" value="scripted-flaws"><span>Offline, first draft broken<small>injects errors to show the revision loop</small></span></label>
+    </div>
+    <button id="go">Compose</button>
+    <p id="status" class="muted"></p>
+  </section>
+
+  <section class="results">
+    <div class="card"><h2>Workflow run</h2><div id="flow" class="flow muted">Run a request to see each step.</div></div>
+    <div class="card hidden" id="planCard"><h2>Plan</h2><div id="plan" class="kv"></div></div>
+    <div class="card hidden" id="scoreCard">
+      <h2>Score</h2>
+      <midi-player id="player" sound-font></midi-player>
+      <div id="score"></div>
+      <p class="muted" id="files"></p>
+    </div>
+    <div class="card hidden" id="valCard">
+      <h2>Validation (final draft)</h2>
+      <div id="metrics" class="kv"></div>
+      <table><thead><tr><th>Rule</th><th>Severity</th><th>Bar</th><th>Message</th></tr></thead><tbody id="issues"></tbody></table>
+    </div>
+    <div class="card hidden" id="histCard">
+      <h2>Attempts</h2>
+      <table><thead><tr><th>#</th><th>Result</th><th>Errors</th><th>Warnings</th><th>Rules failed</th></tr></thead><tbody id="history"></tbody></table>
+    </div>
+  </section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/opensheetmusicdisplay@1.8.4/build/opensheetmusicdisplay.min.js"></script>
+<script src="https://cdn.jsdelivr.net/combine/npm/tone@14.7.58,npm/@magenta/music@1.23.1/es6/core.js,npm/focus-visible@5,npm/html-midi-player@1.5.0"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+document.querySelectorAll(".examples span").forEach((el) => el.addEventListener("click", () => { $("prompt").value = el.textContent; }));
+
+function renderFlow(data) {
+  const parts = ['<span class="step">Plan</span>', '<span class="step">Melody</span>', '<span class="step">Arrangement</span>'];
+  data.history.forEach((h, i) => {
+    if (i > 0) parts.push('<span class="step">Revise</span>');
+    parts.push(`<span class="step ${h.passed ? "pass" : "fail"}">Validate #${h.attempt}: ${h.passed ? "pass" : h.error_count + " error(s)"}</span>`);
+  });
+  parts.push('<span class="step">Render</span>');
+  $("flow").classList.remove("muted");
+  $("flow").innerHTML = parts.join('<span class="arrow">→</span>');
+}
+
+function renderPlan(p, arr) {
+  const items = [
+    ["Title", p.title], ["Key", p.key], ["Time", p.time_signature], ["Tempo", p.tempo_bpm + " bpm"],
+    ["Bars", p.bars], ["Mood", p.mood], ["Sections", p.sections.map((s) => `${s.name}(${s.bars})`).join(" ")],
+    ["Accompaniment", arr.pattern], ["Chords", arr.chords.join(" ")],
+  ];
+  $("plan").innerHTML = items.map(([k, v]) => `<div><b>${k}</b>${esc(v)}</div>`).join("");
+  $("planCard").classList.remove("hidden");
+}
+
+function renderValidation(v) {
+  $("metrics").innerHTML = Object.entries(v.metrics).map(([k, x]) => `<div><b>${esc(k)}</b>${Number.isInteger(x) ? x : x.toFixed(3)}</div>`).join("");
+  $("issues").innerHTML = v.issues.length
+    ? v.issues.map((i) => `<tr><td>${esc(i.rule)}</td><td class="sev-${i.severity}">${i.severity}</td><td>${i.bar ?? "-"}</td><td>${esc(i.message)}</td></tr>`).join("")
+    : '<tr><td colspan="4" class="muted">No issues.</td></tr>';
+  $("valCard").classList.remove("hidden");
+}
+
+function renderHistory(h) {
+  $("history").innerHTML = h.map((a) => `<tr><td>${a.attempt}</td><td class="${a.passed ? "" : "sev-error"}">${a.passed ? "pass" : "fail"}</td><td>${a.error_count}</td><td>${a.warning_count}</td><td>${esc(a.rules_failed.join(", ") || "-")}</td></tr>`).join("");
+  $("histCard").classList.remove("hidden");
+}
+
+let osmd;
+async function renderScore(files) {
+  $("scoreCard").classList.remove("hidden");
+  $("player").src = files.midi;
+  $("files").innerHTML = `Download: <a href="${files.midi}">MIDI</a> · <a href="${files.musicxml}">MusicXML</a>`;
+  try {
+    const xml = await (await fetch(files.musicxml)).text();
+    if (!osmd) osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("score", { autoResize: true, drawTitle: true, drawSubtitle: false, drawComposer: false });
+    await osmd.load(xml);
+    osmd.render();
+  } catch (e) {
+    $("score").innerHTML = `<p class="muted">Score preview unavailable (${esc(e.message)}). Use the download links.</p>`;
+  }
+}
+
+$("go").addEventListener("click", async () => {
+  const backend = document.querySelector('input[name="backend"]:checked').value;
+  const body = {
+    prompt: $("prompt").value.trim(),
+    instrument: $("instrument").value,
+    max_revisions: Number($("maxrev").value || 2),
+    seed: Number($("seed").value || 0),
+  };
+  if ($("bars").value) body.bars = Number($("bars").value);
+  $("go").disabled = true;
+  $("status").className = "muted";
+  $("status").textContent = backend === "claude" ? "Calling Claude… usually 10–30 s." : "Running…";
+  const started = performance.now();
+  try {
+    const res = await fetch(`/compose?backend=${backend}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const data = await res.json();
+    if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
+    renderFlow(data);
+    renderPlan(data.plan, data.arrangement);
+    renderValidation(data.validation);
+    renderHistory(data.history);
+    await renderScore(data.files);
+    $("status").textContent = `Done in ${((performance.now() - started) / 1000).toFixed(1)} s · backend: ${data.backend} · revisions: ${data.revisions}`;
+  } catch (e) {
+    $("status").className = "err";
+    $("status").textContent = "Error: " + e.message;
+  } finally {
+    $("go").disabled = false;
+  }
+});
+</script>
+</body>
+</html>

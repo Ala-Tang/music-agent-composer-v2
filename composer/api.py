@@ -12,9 +12,10 @@ from __future__ import annotations
 import os
 import re
 from pathlib import Path
+from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException
-from fastapi.responses import FileResponse
+from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi.responses import FileResponse, HTMLResponse
 
 from composer.graph import compose
 from composer.llm import ClaudeBackend, LLMBackend, LLMError
@@ -27,6 +28,7 @@ app = FastAPI(
     description="LangGraph 多阶段作曲 Agent：规划、旋律、编配、乐理校验、修订。",
 )
 
+_DEMO_PAGE = Path(__file__).parent / "static" / "demo.html"
 _FILE_RE = re.compile(r"^[0-9a-f]{12}\.(mid|musicxml)$")
 _MEDIA_TYPES = {"mid": "audio/midi", "musicxml": "application/vnd.recordare.musicxml+xml"}
 
@@ -44,6 +46,21 @@ def get_backend() -> LLMBackend:
     raise HTTPException(status_code=500, detail=f"unknown COMPOSER_BACKEND '{kind}'")
 
 
+BackendChoice = Literal["scripted", "scripted-flaws", "claude"]
+
+
+def make_backend(choice: BackendChoice) -> LLMBackend:
+    """演示页按请求选后端。scripted-flaws 让离线后端第一稿故意出错，用来展示修订循环。"""
+    if choice == "claude":
+        return ClaudeBackend()
+    return ScriptedBackend(inject_flaws=choice == "scripted-flaws")
+
+
+@app.get("/", response_class=HTMLResponse, include_in_schema=False)
+def demo_page() -> HTMLResponse:
+    return HTMLResponse(_DEMO_PAGE.read_text(encoding="utf-8"))
+
+
 @app.get("/health")
 def health(backend: LLMBackend = Depends(get_backend)) -> dict[str, str]:
     return {"status": "ok", "backend": backend.name}
@@ -52,9 +69,15 @@ def health(backend: LLMBackend = Depends(get_backend)) -> dict[str, str]:
 @app.post("/compose", response_model=ComposeResponse)
 def compose_endpoint(
     request: ComposeRequest,
-    backend: LLMBackend = Depends(get_backend),
+    backend_choice: Optional[BackendChoice] = Query(default=None, alias="backend"),
+    default_backend: LLMBackend = Depends(get_backend),
     output_dir: Path = Depends(get_output_dir),
 ) -> ComposeResponse:
+    # 不传 ?backend= 时沿用环境变量 COMPOSER_BACKEND，和原来的行为一致
+    try:
+        backend = make_backend(backend_choice) if backend_choice else default_backend
+    except LLMError as exc:
+        raise HTTPException(status_code=502, detail=str(exc)) from exc
     # 用同步函数：FastAPI 会放到线程池里跑，不会阻塞事件循环
     try:
         result = compose(request, backend=backend, output_dir=output_dir)

@@ -11,7 +11,7 @@ from pathlib import Path
 
 from music21 import chord as m21chord
 from music21 import instrument as m21instrument
-from music21 import metadata, meter, note, stream, tempo
+from music21 import clef, metadata, meter, note, stream, tempo
 
 from composer import theory
 from composer.schemas import Arrangement, CompositionPlan, Melody
@@ -88,6 +88,8 @@ def _accompaniment_part(plan: CompositionPlan, arrangement: Arrangement) -> stre
     for number, symbol in enumerate(arrangement.chords, start=1):
         measure = stream.Measure(number=number)
         if number == 1:
+            # 伴奏在 C2–C4 一带，用低音谱号，五线谱上才不会挂一串加线
+            measure.insert(0, clef.BassClef())
             measure.timeSignature = meter.TimeSignature(plan.time_signature)
             measure.keySignature = key
         for event in _accompaniment_bar(symbol, arrangement.pattern, length, plan.time_signature):
