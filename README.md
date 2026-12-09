@@ -1,6 +1,8 @@
+**English** | [中文](README_zh.md)
+
 # Music Agent Composer
 
-用 LangGraph 编排的多阶段作曲 Agent：输入一句文字描述，依次完成规划、写旋律、编配、乐理校验；校验不通过时，由一个会调用工具的修订 Agent 自己查看出错的小节、改写、复查，直到通过；最后输出 MIDI 和 MusicXML 乐谱。
+A multi-stage composition agent orchestrated with LangGraph. It takes a one-sentence text description and runs planning, melody writing, arrangement and music-theory validation in order. If validation fails, a tool-calling revision agent inspects the failing bars, rewrites them and re-checks, until the melody passes. The final output is MIDI and MusicXML.
 
 ```
 uv run python -m composer "a calm waltz for violin" --bars 8
@@ -17,110 +19,110 @@ midi      outputs\cba279fee4c9.mid
 musicxml  outputs\cba279fee4c9.musicxml
 ```
 
-## 工作流
+## Workflow
 
 ```mermaid
 flowchart LR
-    S([START]) --> P[planner<br/>调性 拍号 速度 和弦进行]
-    P --> C[composer<br/>旋律]
-    C --> A[arranger<br/>伴奏织体与和弦]
-    A --> V{validator<br/>乐理规则校验}
-    V -- 通过，或修订次数用完 --> R[renderer<br/>MIDI 与 MusicXML]
-    V -- 未通过 --> X[reviser<br/>调用工具的修订 Agent]
+    S([START]) --> P[planner<br/>key, time signature, tempo, chord progression]
+    P --> C[composer<br/>melody]
+    C --> A[arranger<br/>accompaniment texture and chords]
+    A --> V{validator<br/>music-theory rule check}
+    V -- passed, or revisions used up --> R[renderer<br/>MIDI and MusicXML]
+    V -- failed --> X[reviser<br/>tool-calling revision agent]
     X --> V
     R --> E([END])
 ```
 
-- **planner、composer、arranger** 三个节点各调用一次大模型，输出都是 Pydantic 模型（结构化输出）。
-- **reviser** 是一个 tool-calling Agent，见下一节。
-- **validator** 不调用大模型，用 music21 加确定性规则检查旋律。
-- **renderer** 不调用大模型，把结果写成乐谱文件。
-- 节点之间通过一个 `TypedDict` 状态传递数据，`history` 字段用 reducer 累加每一次校验的记录。
+- **planner, composer, arranger**: each node makes one LLM call. Each output is a Pydantic model (structured output).
+- **reviser** is a tool-calling agent. See the next section.
+- **validator** does not call an LLM. It checks the melody with music21 plus deterministic rules.
+- **renderer** does not call an LLM. It writes the result to score files.
+- Nodes pass data through one `TypedDict` state. The `history` field uses a reducer to accumulate the record of every validation.
 
-## 修订 Agent
+## Revision agent
 
-修订节点不是一次调用，而是一个带工具的循环。模型拿到的第一条消息只有约束（调性、拍号、和弦、音域）和校验器给出的问题清单，不含整段旋律；要看哪几个小节，由它自己去取。
+The revision node is not a single call. It is a loop with tools. The model's first message contains only the constraints (key, time signature, chords, range) and the list of problems from the validator. It does not contain the full melody. The model fetches the bars it wants to look at.
 
-| 工具 | 作用 | 会拒绝的情况 |
+| Tool | What it does | When it refuses |
 | --- | --- | --- |
-| `get_bars` | 显示若干小节的音符、MIDI 编号、和弦与和弦音，以及时值是否填满小节 | 小节号越界 |
-| `replace_bar` | 替换一个小节的全部音符，并报告这个小节和相邻小节的错误 | 音高写错、时值不在允许列表、加起来不等于一小节 |
-| `check_melody` | 对当前草稿跑完整的规则校验 | 无 |
-| `finish` | 交回草稿 | 还有 error 时拒绝，并列出剩下的问题 |
+| `get_bars` | Shows the notes, MIDI numbers, chord and chord tones of the given bars, and whether the durations fill each bar | Bar number out of range |
+| `replace_bar` | Replaces all notes in one bar and reports errors in that bar and its neighbours | Malformed pitch, duration not in the allowed list, durations do not add up to one bar |
+| `check_melody` | Runs the full rule check on the current draft | None |
+| `finish` | Hands the draft back | Refuses while errors remain, and lists the remaining problems |
 
-工具都在 `composer/tools.py`，操作的是一份草稿副本；工具定义开了 `strict`，参数一定符合 schema。循环在 `composer/agent.py`（harness）里，它负责模型自己管不了的事：
+All tools are in `composer/tools.py` and work on a copy of the draft. The tool definitions use `strict`, so arguments always match the schema. The loop lives in `composer/agent.py` (the harness). It handles what the model cannot manage on its own:
 
-- **预算**：工具调用总数有上限（默认 16），一轮里的多个调用也计入；
-- **出错处理**：工具拒绝的调用作为 `is_error` 的 tool_result 交回模型，由它自己改正，程序不抛异常；
-- **收尾**：只有 `finish` 被接受才算完成，模型自己停下不算，以校验结果为准；
-- **记录**：每次工具调用（第几轮、工具、参数、是否成功、返回内容）记入 `revision_trace`，随 API 响应和评测结果一起返回。
+- **Budget**: the total number of tool calls is capped (default 16). Multiple calls in one turn all count.
+- **Error handling**: a refused tool call goes back to the model as a tool_result with `is_error`, and the model corrects itself. The program does not raise.
+- **Completion**: the run is done only when `finish` is accepted. The model stopping on its own does not count. The validation result decides.
+- **Logging**: every tool call (turn number, tool, arguments, success or not, returned content) is recorded in `revision_trace` and returned with the API response and the eval results.
 
-“下一步调用哪个工具”由策略决定：`ClaudeBackend.next_turn` 每轮调用一次 Messages API；离线后端的 `next_turn` 按固定套路出招（查错、读小节、逐小节改写、复查、交卷）。两者走同一个循环、同一套工具，所以 harness 的每条路径都能不联网地测试。
+A policy decides "which tool to call next". `ClaudeBackend.next_turn` calls the Messages API once per turn. The offline backend's `next_turn` follows a fixed routine (check errors, read bars, rewrite bar by bar, re-check, finish). Both go through the same loop and the same tools, so every path in the harness can be tested without network access.
 
-修订 Agent 还有两处可选做法，用于对比实验：
+The revision agent has two optional variants, used for comparison experiments:
 
-- **反馈写法**（`--feedback`）：`rules` 是规则编号加原始说明；`advice` 改写成能照着改的话，比如“第 4 小节从 C3 跳到 C#5 是 25 个半音，把 C#5 降八度到 C#4”。
-- **分析工具**（`--toolset analysis`）：再加 `analyze_key`、`interval_profile`、`harmony_check` 三个工具，只返回几句结论，不返回原始音符。harness 只执行这次提供的工具，没提供的工具调用会被拒绝并计入预算。
+- **Feedback style** (`--feedback`): `rules` gives the rule ID plus the raw description. `advice` rewrites it as an instruction you can act on directly, for example "bar 4 leaps from C3 to C#5, 25 semitones; lower C#5 an octave to C#4".
+- **Analysis tools** (`--toolset analysis`): adds three more tools, `analyze_key`, `interval_profile` and `harmony_check`. They return only a few sentences of conclusions, not raw notes. The harness only executes the tools offered in this run. A call to a tool that was not offered is refused and counts toward the budget.
 
-另外，Agent 没有正常交卷时（预算用完、自己停了），交回的是过程中错误最少的一稿，而不是最后一稿。
+Also, when the agent does not finish normally (budget used up, or it stopped on its own), it returns the draft with the fewest errors seen during the run, not the last draft.
 
-`reviser="oneshot"` 保留了早期做法（一次调用重写整段旋律），用于对比评测：
+`reviser="oneshot"` keeps the earlier approach (one call that rewrites the whole melody) for comparison:
 
 ```
 uv run --env-file .env python -m composer.evaluate --backend claude --model claude-haiku-5-5 --reps 3 --reviser agent
 uv run --env-file .env python -m composer.evaluate --backend claude --model claude-haiku-5-5 --reps 3 --reviser oneshot
 ```
 
-## 曲式多 Agent
+## Form multi-agent
 
-`--pipeline form`（`composer/form.py`）按 orchestrator-workers 模式组织：
+`--pipeline form` (`composer/form.py`) follows the orchestrator-workers pattern:
 
 ```
-planner -> form_planner（曲式：A A' B A''，每段小节数、收尾方式、动机）
-  -> 第一波：每个新材料段一个 worker，LangGraph Send 并行写
-  -> 第二波：变奏段拿原段当参照并行写
+planner -> form_planner (form: A A' B A'', bars per section, ending type, motif)
+  -> wave 1: one worker per section of new material, written in parallel with LangGraph Send
+  -> wave 2: variation sections written in parallel, using the original section as reference
   -> assemble -> arranger -> validator <-> reviser
-  -> structure_critic（结构评审 Agent）-> 有修改要求交给 reviser -> renderer
+  -> structure_critic (structure critic agent) -> change requests go to reviser -> renderer
 ```
 
-- 给 worker 的说明包含目标、输出格式、约束、边界四部分；worker 只拿自己那一段需要的上下文，结果用自定义 reducer 按段名合并。
-- 同名段如果收尾方式或长度和第一次出现时不同，自动改成变奏段重写。
-- 结构评审 Agent 的工具：`form_report`（每段收尾、重复段相似度、不同段的对比）、`get_bars`、`submit_critique`。它不改旋律，只提具体到小节的修改要求；修订 Agent 必须改到被点名的小节才能交卷。
+- The brief given to each worker has four parts: goal, output format, constraints, boundaries. A worker gets only the context its own section needs. Results are merged by section name with a custom reducer.
+- If a section with a repeated name has a different ending type or length from its first appearance, it is automatically turned into a variation section and rewritten.
+- The structure critic agent's tools: `form_report` (ending of each section, similarity of repeated sections, contrast between different sections), `get_bars`, `submit_critique`. It does not edit the melody. It only makes change requests that name specific bars. The revision agent must change the named bars before it can finish.
 
-## 链路追踪
+## Tracing
 
-`composer/observability.py`。每次作曲一条链路，span 按 OpenTelemetry GenAI 语义约定命名：`invoke_workflow music-composer` → `node <节点>` → `invoke_agent reviser` / `invoke_agent structure-critic` → `execute_tool <工具>`；Anthropic SDK 自带的 API 调用 span 自动挂在下面。默认只记元数据（耗时、token、成功与否），不记提示词和输出。人工审核的暂停记成 `composer.paused`，不算错误。
+`composer/observability.py`. Each composition produces one trace. Spans are named by the OpenTelemetry GenAI semantic conventions: `invoke_workflow music-composer` → `node <node>` → `invoke_agent reviser` / `invoke_agent structure-critic` → `execute_tool <tool>`. The Anthropic SDK's own API call spans attach underneath automatically. By default only metadata is recorded (latency, tokens, success or not), not prompts or outputs. A pause for human review is recorded as `composer.paused` and does not count as an error.
 
 ```
 uv run --env-file .env python -m composer.evaluate --backend claude --pipeline form --only hard-key-meter-text --trace outputs/traces/run.jsonl
 uv run python -m composer.observability outputs/traces/run.jsonl
 ```
 
-## 缓存、超时重试、费用预算
+## Caching, timeouts and retries, cost budget
 
-- **提示词缓存**：系统提示词放一个固定缓存断点，修订 Agent 的循环再加顶层自动缓存，覆盖越来越长的对话；工具定义每轮保持不变。`--no-cache` 关掉做对比。
-- **超时和重试**：交给 SDK，超时 120 秒，最多重试 3 次（超时、429、5xx、断线按指数退避）。
-- **费用预算**：`--max-cost 0.02` 给每个用例设美元上限，每次调用前检查；修订 Agent 遇到预算用完时停下（`cost_budget`），交回目前最好的一稿。用量里分开记缓存写入和读取，按官方倍率算费用。
+- **Prompt caching**: the system prompt has one fixed cache breakpoint. The revision agent's loop adds top-level automatic caching on top, which covers the growing conversation. Tool definitions stay the same every turn. `--no-cache` turns it off for comparison.
+- **Timeouts and retries**: handled by the SDK. Timeout 120 seconds, up to 3 retries (timeouts, 429, 5xx and dropped connections, with exponential backoff).
+- **Cost budget**: `--max-cost 0.02` sets a USD cap per case, checked before every call. When the budget runs out, the revision agent stops (`cost_budget`) and returns the best draft so far. Usage records cache writes and cache reads separately, and cost is computed with the official multipliers.
 
 ## Skills
 
-`skills/` 下四个按 [Agent Skills 规范](https://agentskills.io/specification) 写的 skill：`leap-recovery`、`cadence-writing`、`pentatonic-melody`、`song-form`。`--toolset skills` 时，系统提示词里只放每个 skill 的名字和说明，修订 Agent 调用 `load_skill` 才加载正文。`composer/skills.py` 按规范校验（name 的格式、和目录名一致、description 长度、正文行数）。同一批 skill 也作为 MCP 资源 `skill://<名字>` 暴露。
+`skills/` contains four skills written to the [Agent Skills specification](https://agentskills.io/specification): `leap-recovery`, `cadence-writing`, `pentatonic-melody`, `song-form`. With `--toolset skills`, the system prompt holds only each skill's name and description. The revision agent loads the body by calling `load_skill`. `composer/skills.py` validates against the spec (name format, name matches the directory name, description length, body line count). The same skills are also exposed as MCP resources `skill://<name>`.
 
-## 记忆
+## Memory
 
-`composer/memory.py`，开启方式：请求里带 `user_id`，`compose(..., store=...)` 传入一个 LangGraph Store（`memory.open_store(路径)` 打开 SQLite 版）。
+`composer/memory.py`. To turn it on, include `user_id` in the request and pass a LangGraph Store to `compose(..., store=...)` (`memory.open_store(path)` opens the SQLite version).
 
-| 类型 | 存什么 | 怎么用 |
+| Type | What it stores | How it is used |
 | --- | --- | --- |
-| 长期偏好 | “喜欢小调”“不要大跳”之类 | 规划时放进提示词；人工审核拒绝时写的理由会自动存成一条偏好 |
-| 写过的曲子 | 这个用户最近几首的标题、调性、拍号、速度 | 规划时提示模型换着写 |
-| 参考检索 | music21 自带的真实民歌（`composer/corpus.py` 挑出 400 首） | 写旋律前找一首拍号、调式相同的，移到计划的调上，取前 4 小节给模型参考（`--exemplars 1`） |
+| Long-term preferences | Things like "likes minor keys", "no large leaps" | Put into the prompt at planning time. The reason given when a human reviewer rejects a result is saved as a preference automatically |
+| Past pieces | Title, key, time signature and tempo of this user's recent pieces | At planning time the model is told to vary them |
+| Reference retrieval | Real folk tunes bundled with music21 (400 picked by `composer/corpus.py`) | Before writing the melody, find one with the same time signature and mode, transpose it to the planned key, and give the first 4 bars to the model as reference (`--exemplars 1`) |
 
-前两种按 `("users", user_id, ...)` 命名空间存在 Store 里，用户之间互不相通；节点通过 LangGraph 注入的 `runtime.store` 读写。检索参考会算一个照抄比例：生成旋律和参考旋律最长相同音程片段的占比，移调后照抄也能查出来。
+The first two are stored in the Store under the `("users", user_id, ...)` namespace, so users are isolated from each other. Nodes read and write through the `runtime.store` that LangGraph injects. Reference retrieval computes a copying ratio: the share of the longest identical interval sequence between the generated melody and the reference. Copying after transposition is also detected.
 
-## 人工审核与中断恢复
+## Human review and resuming after interruption
 
-工作流可以在渲染前停下来等人确认（human-in-the-loop），停下时的状态存在 SQLite 里，进程退出后用同一个 `thread_id` 接着跑。实现在 `composer/review.py`，用的是 LangGraph 的 checkpointer 和 `interrupt()`。
+The workflow can stop before rendering and wait for a human to confirm (human-in-the-loop). The paused state is stored in SQLite. After the process exits, you continue with the same `thread_id`. The implementation is in `composer/review.py`, using LangGraph's checkpointer and `interrupt()`.
 
 ```
 uv run python -m composer.review start "a calm waltz" --thread demo --flaws --max-revisions 0
@@ -129,40 +131,40 @@ uv run python -m composer.review resume --thread demo --edit 8 "D5:3"
 uv run python -m composer.review resume --thread demo --approve
 ```
 
-每条命令都是一个新进程，靠 `outputs/checkpoints.sqlite` 和 thread_id 接上。
+Each command is a new process. They are joined through `outputs/checkpoints.sqlite` and the thread_id.
 
-- **两种模式**：`always` 每次渲染前都停；`on_failure` 只在修订次数用完仍没通过校验时停。
-- **三种决定**（`ReviewDecision`，恢复时按 schema 校验）：`approve` 照现在的结果渲染；`edit` 用修订 Agent 同一套 `replace_bar` 改小节，改完重新校验，格式不对就带着原因再停一次；`reject` 不渲染直接结束。
-- **崩溃后继续**：进程半路挂掉（不是 interrupt 暂停）时，`continue` 命令用 `invoke(None, config)` 从最后一个检查点接着跑，已经跑完的节点不重跑，不会重复调用模型。
-- **反序列化白名单**：检查点里的对象只允许还原成本项目 `schemas.py` 里的数据模型。
-- 恢复时节点会从头重新执行，所以 `human_review` 节点在 `interrupt()` 之前没有任何副作用。
+- **Two modes**: `always` stops before every render. `on_failure` stops only when the revisions are used up and validation still fails.
+- **Three decisions** (`ReviewDecision`, validated against the schema on resume): `approve` renders the current result. `edit` changes bars with the same `replace_bar` the revision agent uses, then re-validates. If the edit is malformed, it stops again with the reason. `reject` ends without rendering.
+- **Continue after a crash**: if the process dies midway (not an interrupt pause), the `continue` command uses `invoke(None, config)` to run on from the last checkpoint. Nodes that already finished are not re-run, so the model is not called twice.
+- **Deserialization allowlist**: objects in checkpoints may only be restored as data models from this project's `schemas.py`.
+- On resume a node re-executes from the start, so the `human_review` node has no side effects before `interrupt()`.
 
 ## MCP server
 
-`composer/mcp_server.py` 用 MCP 官方 Python SDK（`mcp` 2.x 的 `MCPServer`）把乐理校验和修订工具暴露出来，任何 MCP 客户端都能调用。底层和修订 Agent 是同一套 `MelodyWorkspace`。
+`composer/mcp_server.py` uses the official MCP Python SDK (`MCPServer` from `mcp` 2.x) to expose the music-theory validation and the revision tools. Any MCP client can call them. Underneath, it uses the same `MelodyWorkspace` as the revision agent.
 
-| 工具 | 作用 |
+| Tool | What it does |
 | --- | --- |
-| `validate_melody` | 不建草稿，一次性校验一段旋律，返回结构化结果 |
-| `create_draft` | 建一份可编辑草稿，返回 `draft_id` |
-| `get_bars`、`replace_bar`、`check_melody` | 和修订 Agent 的工具相同，按 `draft_id` 操作 |
-| `get_draft` | 取回草稿的完整旋律 |
+| `validate_melody` | Validates a melody in one shot without creating a draft, and returns a structured result |
+| `create_draft` | Creates an editable draft and returns a `draft_id` |
+| `get_bars`, `replace_bar`, `check_melody` | Same as the revision agent's tools, operating by `draft_id` |
+| `get_draft` | Returns the full melody of a draft |
 
 ```
 uv run python -m composer.mcp_server
 ```
 
-默认走 stdio。在 Claude Code 里注册：
+Uses stdio by default. To register it in Claude Code:
 
 ```
-claude mcp add music-composer -- uv run --directory <项目路径> python -m composer.mcp_server
+claude mcp add music-composer -- uv run --directory <project path> python -m composer.mcp_server
 ```
 
-输入 schema 由函数的类型注解自动生成；预料之中的失败（草稿不存在、小节时值不对）返回 `is_error=True` 和原因。草稿存在 server 进程内存里，最多保留 100 份，server 退出即丢失。
+Input schemas are generated from the functions' type annotations. Expected failures (draft does not exist, wrong bar duration) return `is_error=True` with the reason. Drafts live in the server process's memory, up to 100 of them, and are lost when the server exits.
 
-## 快速开始
+## Quick start
 
-需要 [uv](https://docs.astral.sh/uv/)。项目用 Python 3.12 以上。
+Requires [uv](https://docs.astral.sh/uv/). The project uses Python 3.12 or later.
 
 ```
 uv sync
@@ -170,7 +172,7 @@ uv run python -m composer "忧伤的小调旋律" --flaws
 uv run pytest
 ```
 
-`--flaws` 让离线后端故意先写错三处，可以看到“校验失败 → 修订 → 再校验通过”的完整过程：
+`--flaws` makes the offline backend deliberately write three errors first, so you can see the full "validation fails → revise → validation passes" cycle:
 
 ```
 check #1  failed: bar_duration, leap_too_large, no_cadence, out_of_range  (1 warnings)
@@ -178,22 +180,22 @@ check #2  passed  (0 warnings)
 revisions 1
 ```
 
-生成的 `.musicxml` 可以用 MuseScore 打开看谱，`.mid` 可以直接播放。
+The generated `.musicxml` can be opened in MuseScore to view the score. The `.mid` can be played directly.
 
-### 启动 HTTP 服务
+### Starting the HTTP service
 
 ```
 uv run uvicorn composer.api:app --reload
 ```
 
-| 接口 | 说明 |
+| Endpoint | Description |
 | --- | --- |
-| `GET /health` | 服务状态和当前后端 |
-| `POST /compose` | 作曲，返回规划、旋律、编配、校验报告、每次校验的记录和文件地址 |
-| `GET /files/{name}` | 下载生成的 MIDI 或 MusicXML |
-| `GET /docs` | FastAPI 自动生成的接口文档 |
+| `GET /health` | Service status and current backend |
+| `POST /compose` | Compose. Returns the plan, melody, arrangement, validation report, the record of each validation, and file URLs |
+| `GET /files/{name}` | Download the generated MIDI or MusicXML |
+| `GET /docs` | API docs generated by FastAPI |
 
-请求体：
+Request body:
 
 ```json
 {
@@ -208,63 +210,63 @@ uv run uvicorn composer.api:app --reload
 }
 ```
 
-只有 `prompt` 是必填的。`key`、`time_signature`、`tempo_bpm`、`bars` 写了就以请求为准，没写就由规划节点决定。
+Only `prompt` is required. If `key`, `time_signature`, `tempo_bpm` or `bars` is given, the request value is used. If not, the planner node decides.
 
-## 两个后端
+## Two backends
 
-节点只依赖一个接口 `LLMBackend.generate(task, schema, system, user, context)`，返回 `schema` 的一个实例。背后有两种实现：
+Nodes depend on only one interface, `LLMBackend.generate(task, schema, system, user, context)`, which returns an instance of `schema`. There are two implementations behind it:
 
-| 后端 | 用途 | 需要 |
+| Backend | Purpose | Requires |
 | --- | --- | --- |
-| `scripted`（默认） | 离线规则后端。不调用大模型，按确定性规则生成和修订，同一个 `seed` 得到同一首曲子 | 无 |
-| `claude` | 通过 Anthropic 官方 SDK 调用 Claude，用结构化输出直接拿到 Pydantic 实例 | API 凭据 |
+| `scripted` (default) | Offline rule-based backend. Does not call an LLM. Generates and revises with deterministic rules. The same `seed` gives the same piece | Nothing |
+| `claude` | Calls Claude through the official Anthropic SDK and gets Pydantic instances directly via structured output | API credentials |
 
-切换到 Claude：把 `.env.example` 复制成 `.env`，填上 `ANTHROPIC_API_KEY`（`.env` 已在 `.gitignore` 里，不会被提交），然后让 uv 读这个文件：
+To switch to Claude: copy `.env.example` to `.env` and fill in `ANTHROPIC_API_KEY` (`.env` is already in `.gitignore` and will not be committed). Then have uv read that file:
 
 ```
 uv run --env-file .env python -m composer "a lively dance in G major" --backend claude
 ```
 
-也可以不用文件，直接在当前终端里设环境变量 `$env:ANTHROPIC_API_KEY = "..."`。没有凭据时命令会报 `no Claude API credentials found`。
+You can also skip the file and set the environment variable in the current terminal: `$env:ANTHROPIC_API_KEY = "..."`. Without credentials the command reports `no Claude API credentials found`.
 
-HTTP 服务用环境变量切换（同样可以加 `--env-file .env`）：
+The HTTP service is switched with environment variables (`--env-file .env` works here too):
 
-| 变量 | 默认值 | 说明 |
+| Variable | Default | Description |
 | --- | --- | --- |
-| `COMPOSER_BACKEND` | `scripted` | `scripted` 或 `claude` |
-| `COMPOSER_MODEL` | `claude-opus-5-5` | 仅 claude 后端 |
-| `COMPOSER_EFFORT` | `medium` | 仅 claude 后端，`low` 到 `max` |
-| `COMPOSER_OUTPUT_DIR` | `outputs` | 生成文件的目录 |
+| `COMPOSER_BACKEND` | `scripted` | `scripted` or `claude` |
+| `COMPOSER_MODEL` | `claude-opus-5-5` | claude backend only |
+| `COMPOSER_EFFORT` | `medium` | claude backend only, `low` to `max` |
+| `COMPOSER_OUTPUT_DIR` | `outputs` | Directory for generated files |
 
-Claude 后端默认开启了服务端回退（`fallbacks="default"`）：模型因安全策略拒答时，API 会在同一次调用里换模型重跑。
+The Claude backend enables server-side fallback by default (`fallbacks="default"`): when the model refuses for safety-policy reasons, the API re-runs the request with another model within the same call.
 
-## 校验规则
+## Validation rules
 
-一共 19 条：14 条 `error`、5 条 `warning`。`error` 会触发修订，`warning` 只记录。
+19 rules in total: 14 `error` and 5 `warning`. An `error` triggers revision. A `warning` is only recorded.
 
-| 规则 | 级别 | 检查内容 |
+| Rule | Level | What it checks |
 | --- | --- | --- |
-| `plan_invalid` | error | 规划里的调性和拍号能被解析；不能解析就直接返回，不再往下查 |
-| `bar_count` / `chord_count` | error | 小节数、和弦数与规划一致 |
-| `empty_bar` | error | 每一小节至少有一个音或休止 |
-| `bar_duration` | error | 每小节时值之和等于拍号规定的长度 |
-| `invalid_duration` | error | 时值只能是 0.25、0.5、0.75、1、1.5、2、3、4（四分音符为 1） |
-| `pitch_parse` / `chord_parse` | error | 音高和和弦符号能被解析 |
-| `out_of_range` | error | 音高在乐器可演奏音域内（小提琴 G3 到 E7） |
-| `no_notes` | error | 整段旋律至少有一个有音高的音；一个都没有就直接返回 |
-| `leap_too_large` | error | 相邻两音的跳进不超过一个八度 |
-| `too_chromatic` | error | 调内音占比不低于 85%（小调允许升六级、升七级） |
-| `weak_harmony` | error | 至少 60% 的小节以和弦音开头 |
-| `no_cadence` | error | 最后一个音落在主和弦上 |
-| `cadence_weak` | warning | 最后一个音在主和弦上但不是主音 |
-| `out_of_key` / `non_chord_downbeat` | warning | 单个调外音、单个小节首音不是和弦音 |
-| `final_chord` / `too_many_rests` | warning | 结尾和弦不是主和弦、休止超过一半 |
+| `plan_invalid` | error | The key and time signature in the plan can be parsed. If not, return immediately and check nothing further |
+| `bar_count` / `chord_count` | error | Number of bars and number of chords match the plan |
+| `empty_bar` | error | Every bar has at least one note or rest |
+| `bar_duration` | error | The durations in each bar add up to the length set by the time signature |
+| `invalid_duration` | error | Durations may only be 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4 (quarter note = 1) |
+| `pitch_parse` / `chord_parse` | error | Pitches and chord symbols can be parsed |
+| `out_of_range` | error | Pitches are within the instrument's playable range (violin G3 to E7) |
+| `no_notes` | error | The melody has at least one pitched note. If it has none, return immediately |
+| `leap_too_large` | error | No leap between adjacent notes is larger than an octave |
+| `too_chromatic` | error | At least 85% of notes are in the key (minor keys allow raised 6th and 7th degrees) |
+| `weak_harmony` | error | At least 60% of bars start on a chord tone |
+| `no_cadence` | error | The last note falls on the tonic chord |
+| `cadence_weak` | warning | The last note is in the tonic chord but is not the tonic |
+| `out_of_key` / `non_chord_downbeat` | warning | A single out-of-key note; a single bar whose first note is not a chord tone |
+| `final_chord` / `too_many_rests` | warning | The final chord is not the tonic chord; rests take up more than half |
 
-校验同时给出几个指标：调内音占比、小节首音和弦音占比、最大跳进、音域跨度、休止占比。
+Validation also reports several metrics: share of in-key notes, share of bars whose first note is a chord tone, largest leap, range span, share of rests.
 
-## 评测
+## Evaluation
 
-`evals/cases.json` 里有 24 个用例，覆盖四种乐器、四种拍号、大小调和中英文提示词，分三类：只给一句描述（`free`）、给了部分参数（`partial`）、参数全部写死（`explicit`）。其中 4 个带 `stress` 标签，提示词故意往违规的方向引，比如“大跳”“快速跑动”。
+`evals/cases.json` has 24 cases. They cover four instruments, four time signatures, major and minor keys, and prompts in Chinese and English. They fall into three groups: a one-sentence description only (`free`), some parameters given (`partial`), and all parameters fixed (`explicit`). 4 of them carry the `stress` tag: their prompts deliberately push toward rule violations, for example "large leaps" or "fast runs".
 
 ```
 uv run python -m composer.evaluate
@@ -273,187 +275,187 @@ uv run --env-file .env python -m composer.evaluate --backend claude --limit 3
 uv run --env-file .env python -m composer.evaluate --backend claude --workers 4 --name claude-opus
 ```
 
-第一条用离线规则后端，第二条让它故意先写错，后两条用 Claude：先拿 3 个用例试跑，再跑全量。加 `--dry-run` 只列出要跑什么和大约多少次模型调用，不调用任何后端。
+The first uses the offline rule-based backend. The second makes it write errors first on purpose. The last two use Claude: try 3 cases first, then run the full set. Add `--dry-run` to only list what would run and roughly how many model calls it needs, without calling any backend.
 
-每次评测在 `evals/results/<名字>/` 下生成逐条结果 `results.jsonl`、汇总 `summary.json` 和报告 `report.md`。
+Each eval run writes per-case results `results.jsonl`, a summary `summary.json` and a report `report.md` under `evals/results/<name>/`.
 
-| 指标 | 含义 |
+| Metric | Meaning |
 | --- | --- |
-| 第一稿通过率 | 旋律第一次校验就通过的用例占比 |
-| 修订后通过率 | 修订次数用完之前通过的用例占比 |
-| 修订挽回 | 第一稿没过的用例里，经修订通过的占比 |
-| 第一稿没过的规则 | 每条规则被多少个用例违反 |
-| 用量与耗时 | 模型调用次数、输入输出 token、单个用例耗时 |
+| First-draft pass rate | Share of cases whose melody passes on the first validation |
+| Pass rate after revision | Share of cases that pass before revisions run out |
+| Revision recovery | Among cases whose first draft failed, the share that passed after revision |
+| Rules failed by first drafts | How many cases violated each rule |
+| Usage and latency | Number of model calls, input and output tokens, time per case |
 
-计分口径：
+Scoring rules:
 
-- 评分器就是工作流里的规则校验器，不让大模型打分，所以评分本身不花钱，同一份输出永远得到同一个分数。
-- 拒答、输出被截断、输出不合结构、工作流崩溃，都算这个用例没通过。
-- 限流、断网、凭据问题记在 `errors.jsonl`，不计入通过率。用同一个 `--name` 再跑一次，会重试这些用例，已经有结果的不会重跑。
-- 通过率附 95% Wilson 置信区间。24 个用例跑一遍，区间有十几个百分点宽；要比较两个模型或两版提示词，用 `--reps` 多跑几遍。
-- 它量的是旋律守不守规则，不衡量好不好听。
+- The scorer is the workflow's own rule validator. No LLM does the scoring, so scoring costs nothing and the same output always gets the same score.
+- Refusals, truncated output, output that does not match the schema, and workflow crashes all count as a failed case.
+- Rate limits, network drops and credential problems are recorded in `errors.jsonl` and are not counted in the pass rate. Running again with the same `--name` retries those cases. Cases that already have results are not re-run.
+- Pass rates come with 95% Wilson confidence intervals. With one pass over 24 cases, the interval is more than ten percentage points wide. To compare two models or two prompt versions, use `--reps` to run several times.
+- It measures whether the melody follows the rules, not whether it sounds good.
 
-目前的结果：
+Current results:
 
-| 后端 | 第一稿通过率 | 修订后通过率 | 说明 |
+| Backend | First-draft pass rate | Pass rate after revision | Notes |
 | --- | --- | --- | --- |
-| 离线规则后端 | 24/24 | 24/24 | 这个后端本来就是照着规则写的，这一行是脚本自检，不是模型成绩 |
-| 离线规则后端，故意写错 | 0/24 | 24/24 | 每个用例注入三处错误，一次修订全部改对 |
-| Claude Opus 5.5，一次性修订 | 24/24 | 24/24 | 第一稿全部通过，修订没有触发 |
-| Claude Haiku 5.5，一次性修订 | 19/24 | 23/24 | 跑 1 遍；没救回的一条是修跳进时把小节时值改错了 |
-| Claude Haiku 5.5，一次性修订 | 64/72 | 72/72 | 跑 3 遍，8 次修订全部救回 |
-| Claude Haiku 5.5，修订 Agent | 66/72 | 72/72 | 跑 3 遍，6 次修订全部救回；每次 4 到 8 次工具调用，没有一次被工具拒绝 |
+| Offline rule-based backend | 24/24 | 24/24 | This backend is written from the rules in the first place. This row is a self-check of the script, not a model result |
+| Offline rule-based backend, deliberate errors | 0/24 | 24/24 | Three errors injected per case, all fixed in one revision |
+| Claude Opus 5.5, one-shot revision | 24/24 | 24/24 | Every first draft passed, revision was never triggered |
+| Claude Haiku 5.5, one-shot revision | 19/24 | 23/24 | 1 run. The one not recovered: while fixing a leap, the model broke the bar's durations |
+| Claude Haiku 5.5, one-shot revision | 64/72 | 72/72 | 3 runs, all 8 revisions recovered |
+| Claude Haiku 5.5, revision agent | 66/72 | 72/72 | 3 runs, all 6 revisions recovered. 4 to 8 tool calls each, not one refused by a tool |
 
-几点说明：
+Notes:
 
-- 两种修订方式在这套用例上都能把需要修订的用例全部救回，**这组数据显示不出谁修得更好**：每组只有 6 到 8 次修订，第一稿也各自随机生成。要比出差别，需要更难、更容易出错的用例。
-- 成本相近：72 次运行的 token 费用，修订 Agent 约 0.15 美元，一次性修订约 0.16 美元（按 Haiku 5.5 每百万 token 输入 0.10、输出 0.50 美元计算）。修订 Agent 每次修订多用约 3,400 个输入 token、少用约 1,600 个输出 token，因为它每轮都要带上之前的对话，但只改出错的小节，不重写整段。
-- Opus 5.5 第一稿全过，说明这 19 条规则对强模型已经没有区分度。
+- On this case set, both revision approaches recovered every case that needed revision. **This data does not show which one revises better**: each group has only 6 to 8 revisions, and the first drafts are generated randomly for each. Finding a difference needs harder cases that fail more often.
+- Cost is similar: token cost for 72 runs was about 0.15 USD for the revision agent and about 0.16 USD for one-shot revision (at Haiku 5.5 prices of 0.10 USD input and 0.50 USD output per million tokens). Per revision, the revision agent uses about 3,400 more input tokens and about 1,600 fewer output tokens. It carries the earlier conversation every turn, but only changes the failing bars instead of rewriting the whole melody.
+- Opus 5.5 passed every first draft, which shows these 19 rules no longer discriminate for a strong model.
 
-（上表是早期 24 个用例的结果。下面是加了要求比对和 16 个难用例之后的 40 个用例。）
+(The table above is from the early 24-case set. Below is the 40-case set, after adding requirement checks and 16 hard cases.)
 
-### 对比实验（40 个用例，2026-12-06）
+### Comparison experiments (40 cases, 2026-12-06)
 
-作曲用 Haiku 5.5（第一行除外），评审用 Sonnet 5.5；除第一行外每个用例跑 2 遍。全部实验约 6.8 美元（按官方单价从记录的 token 数算）。命令在 `evals/run_experiments.sh`。
+Composition uses Haiku 5.5 (except the first row). The judge is Sonnet 5.5. Each case runs 2 times, except in the first row. All experiments cost about 6.8 USD (computed from the recorded token counts at official prices). Commands are in `evals/run_experiments.sh`.
 
-| 做法 | 规则最终通过 | 所有要求都满足 | 难用例要求满足 | 评审均分 | 每次 token | 每次耗时 |
+| Approach | Rules passed at the end | All requirements met | Hard-case requirements met | Mean judge score | Tokens per run | Time per run |
 | --- | --- | --- | --- | --- | --- | --- |
-| Opus 5.5，三步 + 修订 Agent | 40/40 | 37/39 | 16/16 | — | 6,825 | 18.3 秒 |
-| 一次写完，不修订 | 73/80 | 70/78 | 25/32 | 3.78 | 4,027 | 13.2 秒 |
-| 三步，不修订 | 74/80 | 75/78 | 31/32 | 3.80 | 8,077 | 21.6 秒 |
-| 三步 + 修订 Agent | 80/80 | 74/78 | 29/32 | 3.82 | 9,245 | 22.6 秒 |
-| 三步 + 修订 Agent + 检索 1 首民歌 | 80/80 | 75/78 | 30/32 | 3.83 | 9,132 | 22.4 秒 |
-| 三步 + 修订 Agent，写 4 稿挑最好（只跑难用例） | 16/16 | 16/16 | 16/16 | 3.98 | 34,864 | 89.7 秒 |
+| Opus 5.5, three steps + revision agent | 40/40 | 37/39 | 16/16 | — | 6,825 | 18.3 s |
+| Single call, no revision | 73/80 | 70/78 | 25/32 | 3.78 | 4,027 | 13.2 s |
+| Three steps, no revision | 74/80 | 75/78 | 31/32 | 3.80 | 8,077 | 21.6 s |
+| Three steps + revision agent | 80/80 | 74/78 | 29/32 | 3.82 | 9,245 | 22.6 s |
+| Three steps + revision agent + retrieve 1 folk tune | 80/80 | 75/78 | 30/32 | 3.83 | 9,132 | 22.4 s |
+| Three steps + revision agent, write 4 drafts and pick the best (hard cases only) | 16/16 | 16/16 | 16/16 | 3.98 | 34,864 | 89.7 s |
 
-修订专项评测（初稿故意写错 3 处，Haiku 修订，每组 80 次）：规则编号、可读建议，各自有没有分析工具，四组都是 80/80 修好，每次 6.0 到 6.4 次工具调用；分析工具在 320 次运行里一次都没被调用，只多占了约 1,300 个 token。
+Revision-only eval (first draft has 3 deliberate errors, Haiku revises, 80 runs per group): rule IDs or readable advice, each with and without the analysis tools. All four groups fixed 80/80, with 6.0 to 6.4 tool calls per run. The analysis tools were never called once in 320 runs. They only added about 1,300 tokens.
 
-评审检验（20 首民歌，154 对，每对两种顺序）：Sonnet 5.5 选中原版 91.6%，调换顺序后一致 88.3%，选 A 的比例 0.52；分项看，打乱小节 80.0%、去掉终止 85.3%、升高半音和全换成主音都是 100%。Haiku 5.5 当评审只有 81.8% 和 76.6%。
+Judge validation (20 folk tunes, 154 pairs, each pair in both orders): Sonnet 5.5 picked the original 91.6% of the time, was consistent across swapped order 88.3% of the time, and picked A at a rate of 0.52. By corruption type: shuffled bars 80.0%, removed cadence 85.3%, notes raised a semitone and all notes replaced by the tonic both 100%. Haiku 5.5 as judge reached only 81.8% and 76.6%.
 
-结论：
+Conclusions:
 
-- 拆成三步比一次写完更能读懂文字里的要求（难用例 25/32 对 31/32），代价是一倍的 token。
-- 修订 Agent 把规则通过率补到 100%，不影响要求满足率。
-- 写 4 稿择优把难用例全部做对，代价是 4 倍的 token 和时间；最好和最差两稿存成了 16 个偏好对。
-- 可读反馈、分析工具、检索参考都**没有测出提升**；检索参考也没有照抄（照抄比例平均 6.9%，最高 37.5%）。
-- 评审能分出明显的破坏，但对结构问题（打乱小节）不够敏感，各方案的评审均分几乎一样，分不出细微的质量差别。
-- 难用例对 Opus 5.5 仍然太容易。要测出更多差别，需要要求曲式、动机发展之类更难的用例。
+- Splitting the work into three steps follows the requirements written in the text better than a single call (hard cases: 25/32 for a single call vs 31/32 for three steps), at the cost of twice the tokens.
+- The revision agent brings the rule pass rate to 100% without affecting the requirement pass rate.
+- Writing 4 drafts and picking the best gets every hard case right, at 4 times the tokens and time. The best and worst drafts were saved as 16 preference pairs.
+- Readable feedback, analysis tools and reference retrieval **showed no measurable improvement**. Reference retrieval also did not lead to copying (copying ratio averaged 6.9%, maximum 37.5%).
+- The judge can tell obvious corruption apart, but it is not sensitive enough to structural problems (shuffled bars). Mean judge scores are nearly identical across approaches, so it cannot separate fine differences in quality.
+- The hard cases are still too easy for Opus 5.5. Measuring more differences needs harder cases that ask for form, motivic development and the like.
 
-### 第三轮对比（2026-12-07，40 个用例各 2 遍）
+### Round 3 comparison (2026-12-07, 40 cases, 2 runs each)
 
-作曲 Haiku 5.5，评审 Sonnet 5.5，约 2.25 美元。命令在 `evals/run_experiments_round3.sh`。
+Composition Haiku 5.5, judge Sonnet 5.5, about 2.25 USD. Commands are in `evals/run_experiments_round3.sh`.
 
-| 做法 | 规则最终 | 所有要求都满足 | pass^2 | 曲式检查分 | 通用结构分 | 评审均分 | 每次 token | 每次耗时 |
+| Approach | Rules at the end | All requirements met | pass^2 | Form check score | Generic structure score | Mean judge score | Tokens per run | Time per run |
 | --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| 三步 + 修订 Agent | 79/80 | 71/78 | 32/40 | — | 0.846 | 3.77 | 9,088 | 22.2 秒 |
-| 曲式多 Agent | 80/80 | 72/78 | 35/40 | 0.988 | 0.828 | 3.71 | 19,182 | 31.0 秒 |
-| 曲式多 Agent + Skills | 80/80 | 70/78 | 33/40 | 0.987 | 0.842 | 3.70 | 19,907 | 32.0 秒 |
+| Three steps + revision agent | 79/80 | 71/78 | 32/40 | — | 0.846 | 3.77 | 9,088 | 22.2 s |
+| Form multi-agent | 80/80 | 72/78 | 35/40 | 0.988 | 0.828 | 3.71 | 19,182 | 31.0 s |
+| Form multi-agent + Skills | 80/80 | 70/78 | 33/40 | 0.987 | 0.842 | 3.70 | 19,907 | 32.0 s |
 
-- 曲式多 Agent 能按规划写（曲式检查分 0.988，结构评审在 10 次运行里提了修改），稳定性略好，但通用结构分和评审分没有提高，token 翻倍、慢约 9 秒。
-- 提示词缓存（修订专项评测，各 40 次）：约 73% 的输入 token 从缓存读，每次运行费用从 0.00133 降到 0.00085 美元，省 36%。
-- Skills：修订专项评测 80 次里只有 4 次加载了 skill，质量没有变化；没用到时只多占约 230 个词的目录。
-- 结构度量的局限：不依赖曲式规划的通用结构分，分辨 400 首真实民歌和打乱小节版本的成对准确率只有 0.69（`python -m composer.form`），低于 Sonnet 评审的 80%。
+- The form multi-agent can write to the plan (form check score 0.988; the structure critic requested changes in 10 runs) and is slightly more consistent. But the generic structure score and the judge score did not improve, tokens doubled, and it is about 9 seconds slower.
+- Prompt caching (revision-only eval, 40 runs each): about 73% of input tokens are read from cache. Cost per run dropped from 0.00133 to 0.00085 USD, a 36% saving.
+- Skills: in 80 runs of the revision-only eval, a skill was loaded only 4 times, with no change in quality. When unused, it only adds a catalog of about 230 words.
+- Limits of the structure metric: the generic structure score, which does not depend on the form plan, has a pairwise accuracy of only 0.69 when telling 400 real folk tunes from their shuffled-bar versions (`python -m composer.form`). That is lower than the Sonnet judge's 80%.
 
-### 有没有照要求写
+### Did it follow the requirements
 
-`composer/adherence.py`。39 个用例标了要求（调性、大小调、拍号、速度范围、小节数、音域、只许用的音），用 music21 从结果里反抽同样的属性逐项比对，报告每项的满足率和“全部要求都满足”的比例。调性分两种：`key` 看规划节点写下的调，`key_detected` 看 music21 从旋律的音里分析出来的调（短旋律噪声大，以要求的调在前两个候选里为准）；关系大小调另列一栏（Text2midi 的 CKD 口径）。
+`composer/adherence.py`. 39 cases are labelled with requirements (key, major or minor, time signature, tempo range, number of bars, range, allowed notes only). music21 extracts the same attributes back from the result and they are compared one by one. The report gives the pass rate of each item and the share where "all requirements are met". Key is checked two ways: `key` looks at the key the planner node wrote down, and `key_detected` looks at the key music21 analyses from the melody's notes (short melodies are noisy, so it counts if the requested key is among the top two candidates). Relative major/minor gets its own column (the CKD measure from Text2midi).
 
-其中 16 个 `hard` 用例的要求只写在提示词文字里，例如“只用 C、D、E、G、A 五个音”“每分钟 50 拍以下”，不通过固定字段传入，考的是模型有没有读懂。
+16 of these are `hard` cases whose requirements are written only in the prompt text, for example "use only the five notes C, D, E, G, A" or "below 50 beats per minute". They are not passed through fixed fields. They test whether the model understood the text.
 
-### 大模型评审
+### LLM judge
 
-`composer/judge.py`。`--judge claude --judge-model claude-sonnet-5-5` 给每个结果按 6 项打 1 到 5 分：结构、和声、节奏、乐器写法、曲式（来自 CoComposer 的评审维度），加上是否符合要求。评审应当用和作曲不同的模型。
+`composer/judge.py`. `--judge claude --judge-model claude-sonnet-5-5` scores each result from 1 to 5 on 6 items: structure, harmony, rhythm, instrument writing, form (the judging dimensions from CoComposer), plus whether it meets the requirements. The judge should be a different model from the composer.
 
-评审先经过检验：`python -m composer.judge --backend claude --model ... --tunes 20` 拿 20 首真实民歌当原版，做 4 种破坏（打乱小节、三成的音升高半音、去掉终止、所有音换成主音），让评审在原版和破坏版之间二选一，每对按两种顺序各问一次，报告选中原版的比例（按破坏类型分开）和调换顺序后的一致率。
+The judge is validated first: `python -m composer.judge --backend claude --model ... --tunes 20` takes 20 real folk tunes as originals and applies 4 corruptions (shuffle bars, raise 30% of notes by a semitone, remove the cadence, replace every note with the tonic). The judge picks between the original and the corrupted version. Each pair is asked once in each order. The report gives the rate of picking the original (broken down by corruption type) and the consistency rate after swapping the order.
 
-### 其他对比选项
+### Other comparison options
 
-| 参数 | 作用 |
+| Flag | What it does |
 | --- | --- |
-| `--pipeline single` | 一次调用写完规划、旋律、编配，和三步流水线对比 |
-| `--exemplars 1` | 写旋律前检索一段真实民歌参考 |
-| `--best-of 4` | 每个用例写 4 稿，按规则、要求满足数、评审分挑最好的；最好和最差两稿存进 `preferences.jsonl` |
-| `--drafts scripted-flaws` | 修订专项评测：初稿由离线后端故意写错，只让 Claude 做修订，每个用例都一定要修订 |
+| `--pipeline single` | Writes the plan, melody and arrangement in one call, to compare with the three-step pipeline |
+| `--exemplars 1` | Retrieves a real folk tune as reference before writing the melody |
+| `--best-of 4` | Writes 4 drafts per case and picks the best by rules, number of requirements met, and judge score. The best and worst drafts are saved to `preferences.jsonl` |
+| `--drafts scripted-flaws` | Revision-only eval: the offline backend writes a first draft with deliberate errors and Claude only does the revision, so every case needs revision |
 
-全套实验的命令在 `evals/run_experiments.sh`。
+Commands for the full set of experiments are in `evals/run_experiments.sh`.
 
-## 设计取舍
+## Design trade-offs
 
-**校验用规则，不用大模型自评。** 时值加起来对不对、音在不在音域里，这些有确定答案。用规则检查结果可重复、不花钱，而且问题清单能带上小节号原样交给修订节点。大模型只做需要创造性的部分。
+**Validation uses rules, not LLM self-assessment.** Whether durations add up, whether a note is in range: these have definite answers. Checking them with rules is repeatable and free, and the problem list can carry bar numbers and go to the revision node as is. The LLM only does the parts that need creativity.
 
-**大模型输出过两道关。** 第一道是 Pydantic 的结构校验（由结构化输出保证）。第二道是代码里的业务约束：`normalize_plan` 把调性、拍号、速度、小节数收拢到系统支持的范围，并以请求里写死的参数为准；`_safe_chords` 在和弦数量不对或解析不了时退回规划里的和弦进行。
+**LLM output passes two gates.** The first is Pydantic schema validation (guaranteed by structured output). The second is business constraints in code: `normalize_plan` clamps key, time signature, tempo and number of bars to what the system supports, and gives priority to parameters fixed in the request. `_safe_chords` falls back to the plan's chord progression when the number of chords is wrong or a chord cannot be parsed.
 
-**伴奏由代码展开。** 编配节点只选织体（柱式、分解、低音加和弦）和每小节的和弦，具体的音由 `render.py` 按规则展开。这样伴奏的时值一定正确，大模型的输出也更短。
+**Accompaniment is expanded by code.** The arranger node only picks the texture (block chords, broken chords, bass plus chord) and the chord for each bar. `render.py` expands the actual notes by rule. This way the accompaniment durations are always correct, and the LLM output is shorter.
 
-**修订循环有上限。** `max_revisions` 用完后不再修订，照常渲染文件，但 `validation.passed` 为 `false`，调用方能明确知道这份结果没有通过校验。
+**The revision loop is capped.** Once `max_revisions` is used up, there is no more revision and the files are rendered as usual, but `validation.passed` is `false`. The caller knows clearly that this result did not pass validation.
 
-**后端可替换。** 离线规则后端实现了和 Claude 后端相同的接口，所以工作流的测试不需要联网，也不依赖大模型输出的随机性。
+**The backend is swappable.** The offline rule-based backend implements the same interface as the Claude backend, so workflow tests need no network access and do not depend on the randomness of LLM output.
 
-## 项目结构
+## Project structure
 
 ```
 composer/
-  schemas.py   数据模型：结构化输出、校验报告、请求与响应
-  state.py     LangGraph 的共享状态
-  theory.py    音高、调性、和弦解析与规则校验
-  prompts.py   四个大模型节点的提示词
-  llm.py       后端接口与 Claude 实现（结构化输出、修订 Agent 的一轮工具调用）
-  tools.py     修订 Agent 的四个工具与草稿副本
-  agent.py     修订 Agent 的 harness：循环、预算、出错处理、收尾、记录
-  review.py    人工审核节点、SQLite 检查点、开始/恢复/继续/查看
-  adherence.py 有没有照要求写：反抽属性并逐项比对
-  judge.py     大模型评审、四种破坏、评审检验
-  corpus.py    从 music21 自带曲库挑出能用的真实民歌
-  memory.py    长期偏好、写过的曲子、参考检索、照抄比例
-  form.py      曲式规划、分段并行、结构评审 Agent 与结构度量
-  observability.py  OpenTelemetry 链路追踪与本地查看
-  skills.py    Agent Skills 的加载、校验与 load_skill
-skills/        四个 SKILL.md
+  schemas.py   data models: structured output, validation report, request and response
+  state.py     LangGraph shared state
+  theory.py    pitch, key and chord parsing, and rule validation
+  prompts.py   prompts for the four LLM nodes
+  llm.py       backend interface and Claude implementation (structured output, one turn of tool calls for the revision agent)
+  tools.py     the revision agent's four tools and the draft copy
+  agent.py     the revision agent's harness: loop, budget, error handling, completion, logging
+  review.py    human review node, SQLite checkpoints, start/resume/continue/status
+  adherence.py did it follow the requirements: extract attributes and compare item by item
+  judge.py     LLM judge, four corruptions, judge validation
+  corpus.py    picks usable real folk tunes from the music21 bundled corpus
+  memory.py    long-term preferences, past pieces, reference retrieval, copying ratio
+  form.py      form planning, parallel section writing, structure critic agent and structure metric
+  observability.py  OpenTelemetry tracing and local viewer
+  skills.py    Agent Skills loading, validation and load_skill
+skills/        four SKILL.md files
   mcp_server.py  MCP server
-  scripted.py  离线规则后端、规则修订、修订 Agent 的离线策略
-  nodes.py     六个节点与路由函数
-  graph.py     StateGraph 的连线与 compose() 入口
-  render.py    生成 MIDI 与 MusicXML
-  api.py       FastAPI 服务
-  evaluate.py  批量评测
-  __main__.py  命令行
+  scripted.py  offline rule-based backend, rule-based revision, offline policy for the revision agent
+  nodes.py     six nodes and routing functions
+  graph.py     StateGraph wiring and the compose() entry point
+  render.py    MIDI and MusicXML output
+  api.py       FastAPI service
+  evaluate.py  batch evaluation
+  __main__.py  command line
 evals/
-  cases.json   24 个评测用例
-  results/     每次评测的结果和报告
-tests/         287 个测试
+  cases.json   24 eval cases
+  results/     results and reports of each eval run
+tests/         287 tests
 ```
 
-## 测试
+## Tests
 
 ```
 uv run pytest
 ```
 
-287 个测试，全部不联网：
+287 tests, none of them use the network:
 
-| 文件 | 数量 | 覆盖内容 |
+| File | Count | What it covers |
 | --- | --- | --- |
-| `test_theory.py` | 46 | 音高、调性、和弦解析；每条校验规则的触发与不触发 |
-| `test_scripted.py` | 42 | 规划的启发式；4 种拍号 × 4 种乐器 × 多个种子和调性下第一稿都能通过校验；注入错误后一次修订即可修复 |
-| `test_api.py` | 19 | 正常流程与文件下载；10 种非法请求返回 422；路径穿越被拒绝；后端出错返回 502 |
-| `test_render.py` | 16 | 三种伴奏织体在四种拍号下都正好填满小节；写出的文件能被 music21 读回且音高一致 |
-| `test_graph.py` | 11 | 节点连线；修订循环在次数用完时停止；同一种子端到端可复现；业务约束修正；路由 |
-| `test_evaluate.py` | 32 | 用例文件的合法性；24 个用例在离线后端下全部通过；计分口径（模型失败计分、调用失败不计分、崩溃计分）；落盘与续跑；报告与命令行；两种修订方式都能计分 |
-| `test_llm.py` | 20 | Claude 请求参数；拒答、截断、无结构化输出的处理；SDK 异常的转换与分类；没有凭据时的提示；用量统计；修订 Agent 一轮的请求参数、tool_use 解析、thinking 块原样保留 |
-| `test_agent.py` | 12 | harness 的每条路径：正常交卷、工具报错回传、finish 被拒后继续、预算用完（含一轮内超预算）、没交卷就停、拒答；离线策略端到端修好有错的旋律，以及写错一次后自己改正 |
-| `test_tools.py` | 9 | 四个工具的正常结果与各种拒绝情况；改动只落在草稿副本上 |
-| `test_review.py` | 12 | 渲染前暂停与批准、拒绝、人工修改后重新校验、修改不合格式时再停、恢复值按 schema 校验、`on_failure` 模式、多个 thread 互不影响；模拟崩溃后从检查点继续且不重跑已完成节点；一个进程暂停退出、另一个进程恢复；检查点按白名单还原 |
-| `test_mcp_server.py` | 6 | 列出工具与输入 schema；校验、建草稿、读、改、复查、导出；出错返回 `is_error`；不同 server 实例的草稿互不相通；用 stdio 子进程真正连上 server |
-| `test_options.py` | 19 | 选项校验；可读反馈的写法；没交卷时交回最好一稿；没提供的工具被拒绝；三个分析工具；一步写完；偏好和写过的曲子进入规划提示词、用户互不相通、拒绝理由存成偏好、SQLite 重开还在；参考检索按拍号调式并移调；照抄比例能查出移调照抄；多稿择优和偏好对；修订专项评测的混合后端 |
-| `test_adherence.py` | 8 | 属性抽取；逐项比对；关系大小调只算部分正确；同音异名；只许用的音；难用例的要求只在文字里 |
-| `test_judge.py` | 8 | 民歌缓存的格式；自动配和弦；四种破坏各改了什么；评审走后端接口；两种顺序和统计；能查出永远选 A 的位置偏差；评测里附评审分 |
-| `test_form.py` | 10 | 曲式规范化（长度、最后收主音、同名段冲突改变奏）；移调无关的相似度；曲式检查；拼接复用同名段；结构分能分辨真实民歌和打乱版；两波并行写段的 span；评审的修改交给修订 Agent；必须改到点名小节；评审工作区校验结论；评审有自己的 Agent span |
-| `test_observability.py` | 6 | 一次作曲一条链路且 span 嵌套正确；GenAI 约定的属性；工具被拒绝时的 `error.type`；审核暂停不算错；节点失败标红；JSONL 导出和树形打印；预算用完停下并交回最好一稿 |
-| `test_skills.py` | 11 | 四个 skill 符合规范；五种不合规的写法被拒；目录只含名字和说明；load_skill 返回正文；skills 工具集把目录放进系统提示词；harness 里加载 skill；MCP 资源 |
+| `test_theory.py` | 46 | Pitch, key and chord parsing; each validation rule firing and not firing |
+| `test_scripted.py` | 42 | Planning heuristics; first drafts pass validation across 4 time signatures × 4 instruments × multiple seeds and keys; after error injection, one revision fixes them |
+| `test_api.py` | 19 | Normal flow and file download; 10 kinds of invalid request return 422; path traversal is rejected; backend errors return 502 |
+| `test_render.py` | 16 | All three accompaniment textures fill bars exactly in all four time signatures; written files can be read back by music21 with matching pitches |
+| `test_graph.py` | 11 | Node wiring; the revision loop stops when revisions run out; same seed reproduces end to end; business-constraint fixes; routing |
+| `test_evaluate.py` | 32 | Case file validity; all 24 cases pass on the offline backend; scoring rules (model failures are scored, call failures are not, crashes are scored); writing to disk and resuming; report and command line; both revision approaches can be scored |
+| `test_llm.py` | 20 | Claude request parameters; handling of refusals, truncation and missing structured output; conversion and classification of SDK exceptions; the message when credentials are missing; usage accounting; request parameters for one revision-agent turn, tool_use parsing, thinking blocks preserved as is |
+| `test_agent.py` | 12 | Every harness path: normal finish, tool error passed back, continuing after `finish` is refused, budget used up (including going over budget within one turn), stopping without finishing, refusal; the offline policy fixes a faulty melody end to end, and corrects itself after one wrong write |
+| `test_tools.py` | 9 | Normal results and every refusal case of the four tools; changes land only on the draft copy |
+| `test_review.py` | 12 | Pause before rendering with approve, reject, re-validation after human edits, stopping again on malformed edits, resume values validated against the schema, `on_failure` mode, multiple threads isolated; continuing from a checkpoint after a simulated crash without re-running finished nodes; one process pauses and exits, another process resumes; checkpoints restored by allowlist |
+| `test_mcp_server.py` | 6 | Listing tools and input schemas; validate, create draft, read, edit, re-check, export; errors return `is_error`; drafts isolated between server instances; a real connection to the server through a stdio subprocess |
+| `test_options.py` | 19 | Option validation; readable feedback wording; returning the best draft when the agent does not finish; tools not offered are refused; the three analysis tools; single-call writing; preferences and past pieces go into the planning prompt, users are isolated, rejection reasons are saved as preferences, data survives reopening SQLite; reference retrieval by time signature and mode, with transposition; copying ratio detects transposed copying; best-of-n and preference pairs; mixed backend for the revision-only eval |
+| `test_adherence.py` | 8 | Attribute extraction; item-by-item comparison; relative major/minor counts as only partly correct; enharmonic equivalents; allowed notes only; hard-case requirements appear only in the text |
+| `test_judge.py` | 8 | Folk tune cache format; automatic chord assignment; what each of the four corruptions changes; the judge goes through the backend interface; both orders and statistics; detects position bias of always picking A; judge scores attached in evals |
+| `test_form.py` | 10 | Form normalization (length, last section ends on the tonic, same-name section conflicts become variations); transposition-invariant similarity; form check; assembly reuses same-name sections; structure score separates real folk tunes from shuffled versions; spans for the two parallel waves of section writing; critic's change requests go to the revision agent; named bars must be changed; critic workspace validation conclusions; the critic has its own agent span |
+| `test_observability.py` | 6 | One trace per composition with correctly nested spans; GenAI convention attributes; `error.type` when a tool is refused; review pause does not count as an error; failed nodes marked red; JSONL export and tree printing; stopping when the budget runs out and returning the best draft |
+| `test_skills.py` | 11 | The four skills meet the spec; five kinds of non-compliant skill are rejected; the catalog holds only names and descriptions; load_skill returns the body; the skills toolset puts the catalog into the system prompt; loading a skill inside the harness; MCP resources |
 
-## 目前的状态与限制
+## Current status and limitations
 
-- 评测只检查旋律守不守规则，不检查是否听从了提示词里的要求（比如“欢快”“6/8 拍”），也不衡量好不好听。
-- 用例对 Opus 5.5 已经太容易，修订 Agent 和一次性修订的差别还没测出来。
-- 只写单声部旋律加一个伴奏声部，没有力度、连线、装饰音。
-- 校验规则是入门级的旋律写作规范，不涉及对位、声部进行。
-- 修订节点只改旋律，不改和弦。
+- The requirement check (`adherence.py`) only covers properties that can be read back from the result, such as key, time signature, tempo, bar count and range. Mood words like "cheerful" are not checked automatically. Whether it sounds good is scored only by an LLM judge, and the judge itself has limited accuracy (see above).
+- The cases are already too easy for Opus 5.5. The difference between the revision agent and one-shot revision has not been measured yet.
+- It writes only a single-voice melody plus one accompaniment part. No dynamics, slurs or ornaments.
+- The validation rules are entry-level melody-writing conventions. They do not cover counterpoint or voice leading.
+- The revision node only changes the melody, not the chords.
