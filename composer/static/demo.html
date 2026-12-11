@@ -48,12 +48,27 @@
   .err { color: var(--bad); white-space: pre-wrap; }
   .hidden { display: none; }
   midi-player { width: 100%; margin-bottom: 8px; }
+  .hint { font-size: 13px; color: var(--warn); margin: 6px 0 0; }
+  .gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(246, 247, 249, .97); }
+  .gate.hidden { display: none; }
+  .gate form { width: min(360px, 90vw); }
 </style>
 </head>
 <body>
+<div id="gate" class="gate hidden">
+  <form id="gateForm" class="card">
+    <h2>Access key</h2>
+    <p class="muted">This demo can call a paid model API, so it sits behind a key.</p>
+    <label for="key">Key</label>
+    <input id="key" type="password" autocomplete="off" required>
+    <button type="submit">Enter</button>
+    <p id="gateMsg" class="err"></p>
+  </form>
+</div>
 <header>
   <h1>Music Agent Composer</h1>
   <p>LangGraph workflow: plan → melody → arrangement → rule validation → revision loop → render</p>
+  <p id="server"></p>
 </header>
 <main>
   <section class="card">
@@ -78,6 +93,7 @@
       <label><input type="radio" name="backend" value="scripted"><span>Offline<small>deterministic rules, no API call</small></span></label>
       <label><input type="radio" name="backend" value="scripted-flaws"><span>Offline, first draft broken<small>injects errors to show the revision loop</small></span></label>
     </div>
+    <p id="claudeHint" class="hint hidden">No API key on the server, so the Claude backend will fail. Start the server with <code>start_demo.bat</code> or <code>--env-file .env</code>.</p>
     <button id="go">Compose</button>
     <p id="status" class="muted"></p>
   </section>
@@ -110,6 +126,53 @@ const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
 
 document.querySelectorAll(".examples span").forEach((el) => el.addEventListener("click", () => { $("prompt").value = el.textContent; }));
+
+// Access key: kept for this tab only and sent as a header, never put in a URL.
+const KEY_SLOT = "composerAccessKey";
+let accessKey = sessionStorage.getItem(KEY_SLOT) || "";
+let firstLoad = true;
+const authHeaders = () => (accessKey ? { "X-Access-Key": accessKey } : {});
+
+function showGate(message) {
+  $("gateMsg").textContent = message || "";
+  $("gate").classList.remove("hidden");
+  $("key").focus();
+}
+
+// Ask the server whether a key is needed, whether ours is right, and whether the real model is available.
+async function loadSession() {
+  let s;
+  try {
+    s = await (await fetch("/session", { headers: authHeaders() })).json();
+  } catch (e) {
+    $("status").className = "err";
+    $("status").textContent = "Cannot reach the server: " + e.message;
+    return false;
+  }
+  if (!s.authorized) {
+    const tried = Boolean(accessKey);
+    accessKey = "";
+    sessionStorage.removeItem(KEY_SLOT);
+    showGate(tried ? "That key was not accepted." : "");
+    return false;
+  }
+  $("gate").classList.add("hidden");
+  $("server").textContent = `Claude backend: ${s.model} · ${s.runs_left_today} model runs left today`;
+  $("claudeHint").classList.toggle("hidden", s.claude_ready);
+  if (firstLoad && !s.claude_ready) document.querySelector('input[name="backend"][value="scripted-flaws"]').checked = true;
+  firstLoad = false;
+  return true;
+}
+
+$("gateForm").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  accessKey = $("key").value.trim();
+  $("key").value = "";
+  sessionStorage.setItem(KEY_SLOT, accessKey);
+  await loadSession();
+});
+
+loadSession();
 
 function renderFlow(data) {
   const parts = ['<span class="step">Plan</span>', '<span class="step">Melody</span>', '<span class="step">Arrangement</span>'];
@@ -146,17 +209,40 @@ function renderHistory(h) {
 }
 
 let osmd;
+let blobUrls = [];
+
+// The files sit behind the access key, so fetch them with the header and hand the page local blob URLs.
+async function fetchFile(url) {
+  const res = await fetch(url, { headers: authHeaders() });
+  if (!res.ok) throw new Error(`${url} returned ${res.status}`);
+  return res.blob();
+}
+
 async function renderScore(files) {
   $("scoreCard").classList.remove("hidden");
-  $("player").src = files.midi;
-  $("files").innerHTML = `Download: <a href="${files.midi}">MIDI</a> · <a href="${files.musicxml}">MusicXML</a>`;
+  blobUrls.forEach((u) => URL.revokeObjectURL(u));
+  blobUrls = [];
+  let xml;
   try {
-    const xml = await (await fetch(files.musicxml)).text();
+    const [midi, score] = await Promise.all([fetchFile(files.midi), fetchFile(files.musicxml)]);
+    const midiUrl = URL.createObjectURL(midi), xmlUrl = URL.createObjectURL(score);
+    blobUrls = [midiUrl, xmlUrl];
+    const stem = files.midi.split("/").pop().replace(/\.mid$/, "");
+    $("player").src = midiUrl;
+    $("files").innerHTML = `Download: <a href="${midiUrl}" download="${esc(stem)}.mid">MIDI</a> · <a href="${xmlUrl}" download="${esc(stem)}.musicxml">MusicXML</a>`;
+    xml = await score.text();
+  } catch (e) {
+    $("files").textContent = "";
+    $("score").innerHTML = `<p class="err">Could not load the generated files (${esc(e.message)}).</p>`;
+    return;
+  }
+  try {
     if (!osmd) osmd = new opensheetmusicdisplay.OpenSheetMusicDisplay("score", { autoResize: true, drawTitle: true, drawSubtitle: false, drawComposer: false });
     await osmd.load(xml);
     osmd.render();
   } catch (e) {
     $("score").innerHTML = `<p class="muted">Score preview unavailable (${esc(e.message)}). Use the download links.</p>`;
+    osmd = undefined;
   }
 }
 
@@ -174,8 +260,9 @@ $("go").addEventListener("click", async () => {
   $("status").textContent = backend === "claude" ? "Calling Claude… usually 10–30 s." : "Running…";
   const started = performance.now();
   try {
-    const res = await fetch(`/compose?backend=${backend}`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const res = await fetch(`/compose?backend=${backend}`, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body) });
     const data = await res.json();
+    if (res.status === 401) showGate("Enter the access key to continue.");
     if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));
     renderFlow(data);
     renderPlan(data.plan, data.arrangement);
@@ -188,6 +275,7 @@ $("go").addEventListener("click", async () => {
     $("status").textContent = "Error: " + e.message;
   } finally {
     $("go").disabled = false;
+    if (backend === "claude") loadSession(); // refresh "runs left today"
   }
 });
 </script>

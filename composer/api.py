@@ -5,20 +5,28 @@
     COMPOSER_BACKEND     scripted（默认，不需要 API key）或 claude
     COMPOSER_OUTPUT_DIR  生成文件的目录，默认 outputs
     COMPOSER_MODEL / COMPOSER_EFFORT  仅 claude 后端使用
+
+把服务放到公网时用的三个保护（本机使用都可以不设）：
+    COMPOSER_ACCESS_KEY    访问口令。设了之后，/compose 和 /files 必须带请求头 X-Access-Key
+    COMPOSER_DAILY_LIMIT   每天最多跑多少次真实模型，默认 200；离线后端不计数
+    COMPOSER_MAX_COST_USD  单次作曲的费用上限（美元），不设就不限
 """
 
 from __future__ import annotations
 
+import hmac
 import os
 import re
+import threading
+from datetime import date
 from pathlib import Path
 from typing import Literal, Optional
 
-from fastapi import Depends, FastAPI, HTTPException, Query
+from fastapi import Depends, FastAPI, Header, HTTPException, Query
 from fastapi.responses import FileResponse, HTMLResponse
 
 from composer.graph import compose
-from composer.llm import ClaudeBackend, LLMBackend, LLMError
+from composer.llm import DEFAULT_MODEL, ClaudeBackend, LLMBackend, LLMError
 from composer.schemas import ComposeRequest, ComposeResponse
 from composer.scripted import ScriptedBackend
 
@@ -48,12 +56,82 @@ def get_backend() -> LLMBackend:
 
 BackendChoice = Literal["scripted", "scripted-flaws", "claude"]
 
+DEFAULT_DAILY_LIMIT = 200
+
 
 def make_backend(choice: BackendChoice) -> LLMBackend:
     """演示页按请求选后端。scripted-flaws 让离线后端第一稿故意出错，用来展示修订循环。"""
     if choice == "claude":
-        return ClaudeBackend()
+        cap = os.environ.get("COMPOSER_MAX_COST_USD")
+        return ClaudeBackend(max_cost_usd=float(cap) if cap else None)
     return ScriptedBackend(inject_flaws=choice == "scripted-flaws")
+
+
+# ---------- 放到公网时的保护：访问口令和每日用量上限 ----------
+
+
+def _access_key() -> Optional[str]:
+    return os.environ.get("COMPOSER_ACCESS_KEY") or None
+
+
+def _key_matches(given: Optional[str]) -> bool:
+    """没设口令时一律放行。比较用 compare_digest，耗时不随猜对了几位而变。"""
+    expected = _access_key()
+    if expected is None:
+        return True
+    return given is not None and hmac.compare_digest(given.encode(), expected.encode())
+
+
+def require_access(x_access_key: Optional[str] = Header(default=None)) -> None:
+    if not _key_matches(x_access_key):
+        raise HTTPException(status_code=401, detail="access key required")
+
+
+class DailyQuota:
+    """真实模型每天最多跑多少次。口令万一泄露，一天的花费也有上限。
+
+    计数放在内存里，按服务器的日期换天，服务重启会清零；只有一个进程时够用。
+    """
+
+    def __init__(self) -> None:
+        self._lock = threading.Lock()  # /compose 在线程池里跑，可能同时进来
+        self._day: Optional[date] = None
+        self._used = 0
+
+    @staticmethod
+    def limit() -> int:
+        return int(os.environ.get("COMPOSER_DAILY_LIMIT", DEFAULT_DAILY_LIMIT))
+
+    def _roll(self) -> None:
+        today = date.today()
+        if self._day != today:
+            self._day, self._used = today, 0
+
+    def remaining(self) -> int:
+        with self._lock:
+            self._roll()
+            return max(0, self.limit() - self._used)
+
+    def take(self) -> bool:
+        """占用一次名额；当天已经用完就返回 False。"""
+        with self._lock:
+            self._roll()
+            if self._used >= self.limit():
+                return False
+            self._used += 1
+            return True
+
+    def reset(self) -> None:
+        with self._lock:
+            self._day, self._used = None, 0
+
+
+quota = DailyQuota()
+
+
+def _metered(backend: LLMBackend) -> bool:
+    """只有真实模型花钱，才占每日名额。"""
+    return backend.name.startswith("claude")
 
 
 @app.get("/", response_class=HTMLResponse, include_in_schema=False)
@@ -66,7 +144,23 @@ def health(backend: LLMBackend = Depends(get_backend)) -> dict[str, str]:
     return {"status": "ok", "backend": backend.name}
 
 
-@app.post("/compose", response_model=ComposeResponse)
+@app.get("/session")
+def session(x_access_key: Optional[str] = Header(default=None)) -> dict:
+    """演示页打开时先问一次：要不要口令、口令对不对、真实模型能不能用。
+
+    口令不对时只回答前两项，不透露模型和剩余名额。
+    """
+    info: dict = {"locked": _access_key() is not None, "authorized": _key_matches(x_access_key)}
+    if info["authorized"]:
+        info["claude_ready"] = bool(
+            os.environ.get("ANTHROPIC_API_KEY") or os.environ.get("ANTHROPIC_AUTH_TOKEN")
+        )
+        info["model"] = os.environ.get("COMPOSER_MODEL", DEFAULT_MODEL)
+        info["runs_left_today"] = quota.remaining()
+    return info
+
+
+@app.post("/compose", response_model=ComposeResponse, dependencies=[Depends(require_access)])
 def compose_endpoint(
     request: ComposeRequest,
     backend_choice: Optional[BackendChoice] = Query(default=None, alias="backend"),
@@ -78,6 +172,11 @@ def compose_endpoint(
         backend = make_backend(backend_choice) if backend_choice else default_backend
     except LLMError as exc:
         raise HTTPException(status_code=502, detail=str(exc)) from exc
+    if _metered(backend) and not quota.take():
+        raise HTTPException(
+            status_code=429,
+            detail=f"daily limit of {quota.limit()} model runs reached; the offline backends still work",
+        )
     # 用同步函数：FastAPI 会放到线程池里跑，不会阻塞事件循环
     try:
         result = compose(request, backend=backend, output_dir=output_dir)
@@ -88,7 +187,7 @@ def compose_endpoint(
     return result
 
 
-@app.get("/files/{filename}")
+@app.get("/files/{filename}", dependencies=[Depends(require_access)])
 def download(filename: str, output_dir: Path = Depends(get_output_dir)) -> FileResponse:
     # 只接受本服务生成的文件名格式，挡掉路径穿越
     if not _FILE_RE.match(filename):

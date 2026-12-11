@@ -190,10 +190,28 @@ uv run uvicorn composer.api:app --reload
 
 | 接口 | 说明 |
 | --- | --- |
+| `GET /` | 演示页：输入一句描述、选后端，看到每一步的流程、五线谱和 MIDI 播放器 |
 | `GET /health` | 服务状态和当前后端 |
+| `GET /session` | 演示页打开时先问的一个接口：要不要访问口令、给的口令对不对、用的模型、今天还能跑几次真实模型 |
 | `POST /compose` | 作曲，返回规划、旋律、编配、校验报告、每次校验的记录和文件地址 |
 | `GET /files/{name}` | 下载生成的 MIDI 或 MusicXML |
 | `GET /docs` | FastAPI 自动生成的接口文档 |
+
+想带着 Claude 后端启动演示页并自动打开浏览器，双击 `start_demo.bat`，或者运行：
+
+```
+uv run --env-file .env python -m composer.demo
+```
+
+它监听 `127.0.0.1:8001`，默认用 `claude-haiku-5-5`。没有 `.env` 文件时只有两个离线后端能用，页面上会有提示。
+
+要把演示页放到公网，设 `HOST=0.0.0.0` 和 `PORT`。监听的不是本机地址时，没设访问口令或口令不足 12 个字符，`composer.demo` 会拒绝启动。仓库里的 `Dockerfile` 和 `render.yaml`（Blueprint）就是按这种方式把它跑在 [Render](https://render.com/docs/deploy-to-render) 的免费 web service 上。
+
+| 变量 | 默认值 | 说明 |
+| --- | --- | --- |
+| `COMPOSER_ACCESS_KEY` | 不设 | 设了之后，`/compose` 和 `/files` 必须带请求头 `X-Access-Key`。演示页会要求输入口令，只在当前标签页里保存 |
+| `COMPOSER_DAILY_LIMIT` | `200` | 每天最多跑多少次真实模型，离线后端不计数。计数在内存里，服务重启会清零 |
+| `COMPOSER_MAX_COST_USD` | 不设 | Claude 后端单次请求的费用上限（美元） |
 
 请求体：
 
@@ -415,13 +433,14 @@ skills/        四个 SKILL.md
   nodes.py     六个节点与路由函数
   graph.py     StateGraph 的连线与 compose() 入口
   render.py    生成 MIDI 与 MusicXML
-  api.py       FastAPI 服务
+  api.py       FastAPI 服务、演示页、访问口令和每日上限
+  demo.py      一条命令启动演示页
   evaluate.py  批量评测
   __main__.py  命令行
 evals/
   cases.json   24 个评测用例
   results/     每次评测的结果和报告
-tests/         287 个测试
+tests/         295 个测试
 ```
 
 ## 测试
@@ -430,13 +449,14 @@ tests/         287 个测试
 uv run pytest
 ```
 
-287 个测试，全部不联网：
+295 个测试，全部不联网：
 
 | 文件 | 数量 | 覆盖内容 |
 | --- | --- | --- |
 | `test_theory.py` | 46 | 音高、调性、和弦解析；每条校验规则的触发与不触发 |
 | `test_scripted.py` | 42 | 规划的启发式；4 种拍号 × 4 种乐器 × 多个种子和调性下第一稿都能通过校验；注入错误后一次修订即可修复 |
-| `test_api.py` | 19 | 正常流程与文件下载；10 种非法请求返回 422；路径穿越被拒绝；后端出错返回 502 |
+| `test_api.py` | 24 | 正常流程与文件下载；10 种非法请求返回 422；路径穿越被拒绝；后端出错返回 502；设了访问口令后，不带口令的作曲和下载返回 401，`/session` 不向没有口令的人透露任何信息；每日上限只计真实模型的调用 |
+| `test_demo.py` | 3 | 演示页启动入口在本机监听回环地址并打开浏览器；对外监听时没有访问口令就拒绝启动 |
 | `test_render.py` | 16 | 三种伴奏织体在四种拍号下都正好填满小节；写出的文件能被 music21 读回且音高一致 |
 | `test_graph.py` | 11 | 节点连线；修订循环在次数用完时停止；同一种子端到端可复现；业务约束修正；路由 |
 | `test_evaluate.py` | 32 | 用例文件的合法性；24 个用例在离线后端下全部通过；计分口径（模型失败计分、调用失败不计分、崩溃计分）；落盘与续跑；报告与命令行；两种修订方式都能计分 |

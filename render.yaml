@@ -1,0 +1,24 @@
+# Render Blueprint: the demo page as a free Docker web service.
+# Deploy with https://render.com/deploy?repo=https://github.com/Ala-Tang/music-agent-composer-v2
+# Render asks for the two `sync: false` values when the Blueprint is first applied.
+services:
+  - type: web
+    name: music-agent-composer
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      - key: HOST
+        value: 0.0.0.0
+      - key: COMPOSER_MODEL
+        value: claude-haiku-5-5
+      - key: COMPOSER_DAILY_LIMIT
+        value: "100"
+      - key: COMPOSER_MAX_COST_USD
+        value: "0.05"
+      - key: COMPOSER_ACCESS_KEY
+        sync: false # the key visitors type on the demo page; at least 12 characters
+      - key: ANTHROPIC_API_KEY
+        sync: false # used by the Claude backend

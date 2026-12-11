@@ -5,9 +5,11 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from composer.api import app, get_backend, get_output_dir
+from composer.api import app, get_backend, get_output_dir, quota
 from composer.llm import LLMError
 from composer.scripted import ScriptedBackend
+
+TEST_KEY = "pytest-access-key"
 
 
 class BrokenBackend:
@@ -17,12 +19,30 @@ class BrokenBackend:
         raise LLMError("upstream model unavailable")
 
 
+class PaidBackend(ScriptedBackend):
+    """名字像真实模型的离线后端：用来测每日上限，不花钱。"""
+
+    name = "claude:fake"
+
+
 @pytest.fixture
-def client(tmp_path):
+def client(tmp_path, monkeypatch):
+    # 跑测试的终端里就算设了这些变量，也不影响结果
+    for name in ("COMPOSER_ACCESS_KEY", "COMPOSER_DAILY_LIMIT", "ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN"):
+        monkeypatch.delenv(name, raising=False)
+    quota.reset()
     app.dependency_overrides[get_output_dir] = lambda: tmp_path
     app.dependency_overrides[get_backend] = lambda: ScriptedBackend(inject_flaws=True)
     yield TestClient(app)
     app.dependency_overrides.clear()
+    quota.reset()
+
+
+@pytest.fixture
+def locked(client, monkeypatch):
+    """设了访问口令的服务；返回带对口令的请求头。"""
+    monkeypatch.setenv("COMPOSER_ACCESS_KEY", TEST_KEY)
+    return {"X-Access-Key": TEST_KEY}
 
 
 def test_health(client):
@@ -103,3 +123,64 @@ def test_backend_query_param_picks_backend(client):
     flawed = client.post("/compose?backend=scripted-flaws", json={"prompt": "a calm waltz", "bars": 8}).json()
     assert flawed["revisions"] == 1
     assert client.post("/compose?backend=nope", json={"prompt": "x"}).status_code == 422
+
+
+# ---------- 访问口令和每日上限 ----------
+
+
+def test_session_is_open_when_no_access_key_is_set(client):
+    assert client.get("/session").json() == {
+        "locked": False,
+        "authorized": True,
+        "claude_ready": False,
+        "model": "claude-opus-5-5",
+        "runs_left_today": 200,
+    }
+
+
+def test_session_reports_model_and_credentials(client, monkeypatch):
+    monkeypatch.setenv("ANTHROPIC_API_KEY", "not-a-real-key")
+    monkeypatch.setenv("COMPOSER_MODEL", "claude-haiku-5-5")
+    body = client.get("/session").json()
+    assert body["claude_ready"] is True
+    assert body["model"] == "claude-haiku-5-5"
+
+
+def test_access_key_guards_compose_and_files(client, locked):
+    payload = {"prompt": "a calm waltz", "bars": 8}
+    assert client.post("/compose", json=payload).status_code == 401
+    assert client.post("/compose", json=payload, headers={"X-Access-Key": "wrong"}).status_code == 401
+
+    response = client.post("/compose", json=payload, headers=locked)
+    assert response.status_code == 200
+    midi = response.json()["files"]["midi"]
+    assert client.get(midi).status_code == 401
+    assert client.get(midi, headers=locked).status_code == 200
+
+    # 页面本身和健康检查不设防：页面要先加载出来才能输口令，托管平台要探活
+    assert client.get("/").status_code == 200
+    assert client.get("/health").status_code == 200
+
+
+def test_session_tells_a_stranger_nothing(client, locked):
+    stranger = {"locked": True, "authorized": False}
+    assert client.get("/session").json() == stranger
+    assert client.get("/session", headers={"X-Access-Key": "wrong"}).json() == stranger
+    assert client.get("/session", headers=locked).json()["authorized"] is True
+
+
+def test_daily_limit_counts_only_model_runs(client, monkeypatch):
+    monkeypatch.setenv("COMPOSER_DAILY_LIMIT", "1")
+    payload = {"prompt": "a calm waltz", "bars": 8}
+    # 离线后端不占名额
+    assert client.post("/compose", json=payload).status_code == 200
+    assert client.get("/session").json()["runs_left_today"] == 1
+
+    app.dependency_overrides[get_backend] = lambda: PaidBackend()
+    assert client.post("/compose", json=payload).status_code == 200
+    assert client.get("/session").json()["runs_left_today"] == 0
+    over = client.post("/compose", json=payload)
+    assert over.status_code == 429
+    assert "daily limit of 1" in over.json()["detail"]
+    # 名额用完后，离线后端照常可用
+    assert client.post("/compose?backend=scripted", json=payload).status_code == 200
