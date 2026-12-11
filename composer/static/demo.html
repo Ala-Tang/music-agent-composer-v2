@@ -49,6 +49,7 @@
   .hidden { display: none; }
   midi-player { width: 100%; margin-bottom: 8px; }
   .hint { font-size: 13px; color: var(--warn); margin: 6px 0 0; }
+  .model-row { margin: 0 0 8px 22px; }
   .gate { position: fixed; inset: 0; z-index: 10; display: grid; place-items: center; background: rgba(246, 247, 249, .97); }
   .gate.hidden { display: none; }
   .gate form { width: min(360px, 90vw); }
@@ -90,6 +91,7 @@
     <label>Backend</label>
     <div class="backend">
       <label><input type="radio" name="backend" value="claude" checked><span>Claude<small>real model, structured outputs</small></span></label>
+      <div id="modelRow" class="model-row"><select id="model" aria-label="Claude model"></select></div>
       <label><input type="radio" name="backend" value="scripted"><span>Offline<small>deterministic rules, no API call</small></span></label>
       <label><input type="radio" name="backend" value="scripted-flaws"><span>Offline, first draft broken<small>injects errors to show the revision loop</small></span></label>
     </div>
@@ -157,12 +159,30 @@ async function loadSession() {
     return false;
   }
   $("gate").classList.add("hidden");
-  $("server").textContent = `Claude backend: ${s.model} · ${s.runs_left_today} model runs left today`;
+  $("server").textContent = `Claude backend: ${s.runs_left_today} model runs and $${s.budget_left_today.toFixed(2)} left today`;
   $("claudeHint").classList.toggle("hidden", s.claude_ready);
-  if (firstLoad && !s.claude_ready) document.querySelector('input[name="backend"][value="scripted-flaws"]').checked = true;
+  if (firstLoad) {
+    // The server decides which models may be picked; the first one is its default.
+    $("model").innerHTML = s.models.map((m) => `<option value="${esc(m)}">${esc(m)}${MODEL_NOTES[m] ? " · " + MODEL_NOTES[m] : ""}</option>`).join("");
+    if (!s.claude_ready) document.querySelector('input[name="backend"][value="scripted-flaws"]').checked = true;
+    showModelRow();
+  }
   firstLoad = false;
   return true;
 }
+
+// Relative prices per token, so the choice is an informed one.
+const MODEL_NOTES = {
+  "claude-haiku-5-5": "fastest, cheapest",
+  "claude-sonnet-5-5": "about 20× the price of Haiku",
+  "claude-opus-5-5": "about 40× the price of Haiku",
+};
+
+function showModelRow() {
+  const claude = document.querySelector('input[name="backend"]:checked').value === "claude";
+  $("modelRow").classList.toggle("hidden", !claude);
+}
+document.querySelectorAll('input[name="backend"]').forEach((el) => el.addEventListener("change", showModelRow));
 
 $("gateForm").addEventListener("submit", async (e) => {
   e.preventDefault();
@@ -257,10 +277,11 @@ $("go").addEventListener("click", async () => {
   if ($("bars").value) body.bars = Number($("bars").value);
   $("go").disabled = true;
   $("status").className = "muted";
-  $("status").textContent = backend === "claude" ? "Calling Claude… usually 10–30 s." : "Running…";
+  const model = backend === "claude" ? $("model").value : "";
+  $("status").textContent = backend === "claude" ? `Calling ${model || "Claude"}… usually 10–40 s.` : "Running…";
   const started = performance.now();
   try {
-    const res = await fetch(`/compose?backend=${backend}`, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body) });
+    const res = await fetch(`/compose?backend=${backend}${model ? "&model=" + encodeURIComponent(model) : ""}`, { method: "POST", headers: { "Content-Type": "application/json", ...authHeaders() }, body: JSON.stringify(body) });
     const data = await res.json();
     if (res.status === 401) showGate("Enter the access key to continue.");
     if (!res.ok) throw new Error(typeof data.detail === "string" ? data.detail : JSON.stringify(data.detail));

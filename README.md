@@ -205,14 +205,16 @@ To start the demo page with the Claude backend and have the browser open by itse
 uv run --env-file .env python -m composer.demo
 ```
 
-It listens on `127.0.0.1:8001` and defaults to `claude-haiku-5-5`. Without a `.env` file only the two offline backends work, and the page says so.
+It listens on `127.0.0.1:8001` and defaults to `claude-haiku-5-5`; a picker on the page switches to Sonnet 5.5 or Opus 5.5, which cost about 20 and 40 times as much per token. The server holds the list of models that may be picked (`COMPOSER_MODELS`), and a request naming any other model is rejected. Without a `.env` file only the two offline backends work, and the page says so.
 
 To put the demo on a public address, set `HOST=0.0.0.0` and `PORT`. `composer.demo` refuses to start on a non-local address unless an access key of at least 12 characters is set. The repo includes a `Dockerfile` and a `render.yaml` Blueprint that run it this way on a free [Render](https://render.com/docs/deploy-to-render) web service.
 
 | Variable | Default | Description |
 | --- | --- | --- |
 | `COMPOSER_ACCESS_KEY` | not set | When set, `/compose` and `/files` need the header `X-Access-Key`. The demo page asks for the key and keeps it for the current tab only |
+| `COMPOSER_MODELS` | not set | Comma-separated models the page may pick, besides the default `COMPOSER_MODEL`. `composer.demo` sets it to Haiku 5.5, Sonnet 5.5 and Opus 5.5 |
 | `COMPOSER_DAILY_LIMIT` | `200` | Model runs allowed per day; the offline backends are not counted. The count is kept in memory, so it resets on restart |
+| `COMPOSER_DAILY_BUDGET_USD` | `2` | Dollars of model usage allowed per day, all models together, estimated from token counts. Recorded after each run, so it can be overshot by one run |
 | `COMPOSER_MAX_COST_USD` | not set | Dollar cap for one request on the Claude backend |
 
 Request body:
@@ -457,7 +459,7 @@ uv run pytest
 | --- | --- | --- |
 | `test_theory.py` | 46 | Pitch, key and chord parsing; each validation rule firing and not firing |
 | `test_scripted.py` | 42 | Planning heuristics; first drafts pass validation across 4 time signatures × 4 instruments × multiple seeds and keys; after error injection, one revision fixes them |
-| `test_api.py` | 24 | Normal flow and file download; 10 kinds of invalid request return 422; path traversal is rejected; backend errors return 502; with an access key set, compose and downloads return 401 without it and `/session` tells a stranger nothing; the daily limit counts only model runs |
+| `test_api.py` | 24 | Normal flow and file download; 10 kinds of invalid request return 422; path traversal is rejected; backend errors return 502; with an access key set, compose and downloads return 401 without it and `/session` tells a stranger nothing; a model outside the server's list is rejected; the daily run limit and dollar budget count only model runs |
 | `test_demo.py` | 3 | The demo launcher listens on loopback and opens the browser; on a public address it refuses to start without an access key |
 | `test_render.py` | 16 | All three accompaniment textures fill bars exactly in all four time signatures; written files can be read back by music21 with matching pitches |
 | `test_graph.py` | 11 | Node wiring; the revision loop stops when revisions run out; same seed reproduces end to end; business-constraint fixes; routing |

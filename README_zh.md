@@ -205,14 +205,16 @@ uv run uvicorn composer.api:app --reload
 uv run --env-file .env python -m composer.demo
 ```
 
-它监听 `127.0.0.1:8001`，默认用 `claude-haiku-5-5`。没有 `.env` 文件时只有两个离线后端能用，页面上会有提示。
+它监听 `127.0.0.1:8001`，默认用 `claude-haiku-5-5`；页面上有下拉框可以换成 Sonnet 5.5 或 Opus 5.5，按 token 算的单价分别约是 Haiku 的 20 倍和 40 倍。能选哪些模型由服务器上的名单（`COMPOSER_MODELS`）决定，请求里写别的模型会被拒绝。没有 `.env` 文件时只有两个离线后端能用，页面上会有提示。
 
 要把演示页放到公网，设 `HOST=0.0.0.0` 和 `PORT`。监听的不是本机地址时，没设访问口令或口令不足 12 个字符，`composer.demo` 会拒绝启动。仓库里的 `Dockerfile` 和 `render.yaml`（Blueprint）就是按这种方式把它跑在 [Render](https://render.com/docs/deploy-to-render) 的免费 web service 上。
 
 | 变量 | 默认值 | 说明 |
 | --- | --- | --- |
 | `COMPOSER_ACCESS_KEY` | 不设 | 设了之后，`/compose` 和 `/files` 必须带请求头 `X-Access-Key`。演示页会要求输入口令，只在当前标签页里保存 |
+| `COMPOSER_MODELS` | 不设 | 页面上除默认的 `COMPOSER_MODEL` 之外还能选的模型，逗号分隔。`composer.demo` 会把它设成 Haiku 5.5、Sonnet 5.5、Opus 5.5 |
 | `COMPOSER_DAILY_LIMIT` | `200` | 每天最多跑多少次真实模型，离线后端不计数。计数在内存里，服务重启会清零 |
+| `COMPOSER_DAILY_BUDGET_USD` | `2` | 每天真实模型最多花多少美元，所有模型合计，按 token 用量估算。每次作曲跑完才记账，所以最多会超出一次作曲的花费 |
 | `COMPOSER_MAX_COST_USD` | 不设 | Claude 后端单次请求的费用上限（美元） |
 
 请求体：
@@ -457,7 +459,7 @@ uv run pytest
 | --- | --- | --- |
 | `test_theory.py` | 46 | 音高、调性、和弦解析；每条校验规则的触发与不触发 |
 | `test_scripted.py` | 42 | 规划的启发式；4 种拍号 × 4 种乐器 × 多个种子和调性下第一稿都能通过校验；注入错误后一次修订即可修复 |
-| `test_api.py` | 24 | 正常流程与文件下载；10 种非法请求返回 422；路径穿越被拒绝；后端出错返回 502；设了访问口令后，不带口令的作曲和下载返回 401，`/session` 不向没有口令的人透露任何信息；每日上限只计真实模型的调用 |
+| `test_api.py` | 24 | 正常流程与文件下载；10 种非法请求返回 422；路径穿越被拒绝；后端出错返回 502；设了访问口令后，不带口令的作曲和下载返回 401，`/session` 不向没有口令的人透露任何信息；不在服务器名单里的模型被拒绝；每日的次数上限和美元预算只计真实模型的调用 |
 | `test_demo.py` | 3 | 演示页启动入口在本机监听回环地址并打开浏览器；对外监听时没有访问口令就拒绝启动 |
 | `test_render.py` | 16 | 三种伴奏织体在四种拍号下都正好填满小节；写出的文件能被 music21 读回且音高一致 |
 | `test_graph.py` | 11 | 节点连线；修订循环在次数用完时停止；同一种子端到端可复现；业务约束修正；路由 |

@@ -7,7 +7,8 @@
 三个保护用的环境变量见 composer/api.py 开头。
 
 演示默认用 Haiku：便宜、快，初稿偶尔不合格，正好能看到修订 Agent 干活。
-想换模型就自己设 COMPOSER_MODEL。
+页面上可以改选 Sonnet 或 Opus（单价约是 Haiku 的 20 倍和 40 倍）。
+默认模型用 COMPOSER_MODEL 改，可选名单用 COMPOSER_MODELS 改。
 """
 
 from __future__ import annotations
@@ -17,6 +18,7 @@ import threading
 import webbrowser
 
 DEMO_MODEL = "claude-haiku-5-5"
+DEMO_MODELS = "claude-haiku-5-5,claude-sonnet-5-5,claude-opus-5-5"
 LOCAL_HOSTS = ("127.0.0.1", "localhost", "::1")
 MIN_ACCESS_KEY_LENGTH = 12  # 太短的口令能被一个个试出来
 
@@ -31,6 +33,7 @@ def main() -> None:
             f"{MIN_ACCESS_KEY_LENGTH} characters before exposing the demo to other machines"
         )
     os.environ.setdefault("COMPOSER_MODEL", DEMO_MODEL)
+    os.environ.setdefault("COMPOSER_MODELS", DEMO_MODELS)
 
     import uvicorn
 

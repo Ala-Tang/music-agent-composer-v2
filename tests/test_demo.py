@@ -14,7 +14,9 @@ def started(monkeypatch):
     calls: dict = {"timers": []}
     monkeypatch.setattr(uvicorn, "run", lambda app, **kwargs: calls.update(run=kwargs))
     monkeypatch.setattr(demo.threading, "Timer", lambda *args, **kwargs: calls["timers"].append(kwargs) or _NoTimer())
-    monkeypatch.setenv("COMPOSER_MODEL", "claude-opus-5-5")  # 让 setdefault 不改动测试环境
+    # 让 main() 里的 setdefault 不改动测试环境
+    monkeypatch.setenv("COMPOSER_MODEL", "claude-opus-5-5")
+    monkeypatch.setenv("COMPOSER_MODELS", "claude-opus-5-5")
     for name in ("HOST", "PORT", "COMPOSER_ACCESS_KEY"):
         monkeypatch.delenv(name, raising=False)
     return calls
