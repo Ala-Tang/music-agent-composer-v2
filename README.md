@@ -4,6 +4,8 @@
 
 A multi-stage composition agent orchestrated with LangGraph. It takes a one-sentence text description and runs planning, melody writing, arrangement and music-theory validation in order. If validation fails, a tool-calling revision agent inspects the failing bars, rewrites them and re-checks, until the melody passes. The final output is MIDI and MusicXML.
 
+**Live demo:** https://music-agent-composer.onrender.com (access key on request). Type a prompt and get the workflow steps, the score and a MIDI player. It runs on a free instance that sleeps when idle, so the first load can take about a minute.
+
 ```
 uv run python -m composer "a calm waltz for violin" --bars 8
 ```

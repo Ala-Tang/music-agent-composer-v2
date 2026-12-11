@@ -4,6 +4,8 @@
 
 用 LangGraph 编排的多阶段作曲 Agent：输入一句文字描述，依次完成规划、写旋律、编配、乐理校验；校验不通过时，由一个会调用工具的修订 Agent 自己查看出错的小节、改写、复查，直到通过；最后输出 MIDI 和 MusicXML 乐谱。
 
+**在线演示：** https://music-agent-composer.onrender.com （需要访问口令，可向作者索取）。输入一句描述，就能看到每一步的流程、五线谱和 MIDI 播放器。它跑在免费实例上，空闲时会休眠，第一次打开可能要等一分钟左右。
+
 ```
 uv run python -m composer "a calm waltz for violin" --bars 8
 ```
