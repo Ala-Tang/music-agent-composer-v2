@@ -19,7 +19,7 @@ services:
       - key: COMPOSER_DAILY_LIMIT
         value: "100"
       - key: COMPOSER_DAILY_BUDGET_USD # dollars of model usage per day, all models together
-        value: "2"
+        value: "8"
       - key: COMPOSER_MAX_COST_USD # one piece on Opus costs roughly $0.08
         value: "0.50"
       - key: COMPOSER_ACCESS_KEY
